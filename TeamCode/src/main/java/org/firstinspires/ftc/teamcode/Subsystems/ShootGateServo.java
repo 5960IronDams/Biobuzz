@@ -30,9 +30,9 @@ public class ShootGateServo extends SubsystemBase {
     /** RC config servo name (changing requires an OpMode restart). */
     public String Servoname = IronConstants.FrontServoName;
     /** Closed / stowed preset position (0..1). */
-    public static double POS_A = 0.15;
+    public static double POS_A = 0.55;
     /** Open / firing preset position (0..1). */
-    public static double POS_B = 0.75;
+    public static double POS_B = 0.35;
     /** Minimum allowed servo position. */
     public static double POS_MIN = 0.0;
     /** Maximum allowed servo position. */

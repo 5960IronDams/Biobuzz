@@ -7,22 +7,22 @@ public class IronConstants {
     public static final Pose FieldXYMaxPoint = new Pose(141.0,141.0,0);
     public static final Pose FieldCenter = new Pose(FieldXYMaxPoint.x()/2,FieldXYMaxPoint.y()/2,0);
 
-    public static final String FLMotor = CompBot? "m1" : "leftFront";
-    public static final String FRMotor = CompBot? "m3" : "rightFront";
-    public static final String RLMotor = CompBot? "m0" : "leftBack";
-    public static final String RRMotor = CompBot? "m2" : "rightBack";
+    public static final String FLMotor = CompBot? "em1" : "leftFront";
+    public static final String FRMotor = CompBot? "m2" : "rightFront";
+    public static final String RLMotor = CompBot? "em1" : "leftBack";
+    public static final String RRMotor = CompBot? "m1" : "rightBack";
     public static final String PinpointOdometryName = "odo";
 
 
-    public static final String IntakeMotorName = CompBot? "ehm0" :"intake";
-    public static final String TransferMotorName = CompBot? "ehm1" :"transfer";
-    public static final String FlywheelMotorName = CompBot? "ehm2" :"flywheel";
-    public static final String FrontServoName = CompBot? "shootgate" :"shootgate";
-    public static final String HoodServoName = CompBot? "chservo2" : "chservo2";
-    public static final String TurretMotorName = CompBot? "ehm3" :"turret_motor";
+    public static final String IntakeMotorName = CompBot? "em2" :"intake";
+    public static final String TransferMotorName = CompBot? "m3" :"transfer";
+    public static final String FlywheelMotorName = CompBot? "m0" :"flywheel";
+    public static final String FrontServoName = CompBot? "c0" :"shootgate";
+    public static final String HoodServoName = CompBot? "c1" : "chservo2";
+    public static final String TurretMotorName = CompBot? "em3" :"turret_motor";
     public static final String TurretOctoQuadName = CompBot? "octoquad" :"octoquad"; //octoquad MK1
-    public static final String DriverSideServoName = CompBot? "CHservo5" :"DSServo";
-    public static final String PassengerSideServoName = CompBot? "EHservo0" :"PSServo";
+    public static final String DriverSideServoName = CompBot? "es5" :"DSServo";
+    public static final String PassengerSideServoName = CompBot? "c5" :"PSServo";
     public static final String UpperTransferSensorName = "uppersense";
     // ---- Motor encoder constants ----
     /**

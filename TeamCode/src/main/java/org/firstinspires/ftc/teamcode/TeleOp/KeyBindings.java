@@ -122,8 +122,8 @@ public class KeyBindings {
 
         // Gate servo (Driver Y = toggle, X + Dpad Left/Right = nudge)
         DriveController.y().whenActive(robot.PosServ.toggleCmd());
-        DriveController.dpadLeft().and(DriveController.x()).whileActiveOnce(robot.PosServ.nudgeCmd(true), true);
-        DriveController.dpadRight().and(DriveController.x()).whileActiveOnce(robot.PosServ.nudgeCmd(false), true);
+       // DriveController.dpadLeft().and(DriveController.x()).whileActiveOnce(robot.PosServ.nudgeCmd(true), true);
+        //DriveController.dpadRight().and(DriveController.x()).whileActiveOnce(robot.PosServ.nudgeCmd(false), true);
 
         bindRamp();
     }

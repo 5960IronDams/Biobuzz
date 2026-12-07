@@ -39,7 +39,7 @@ public class Intake extends SubsystemBase {
     public static double kI = 0;
     public static double kD = 0;
     public static double kF = 13;
-    public static boolean MOTOR_REVERSED = true;
+    public static boolean MOTOR_REVERSED = false;
 
     private final DcMotorEx motor;
 
