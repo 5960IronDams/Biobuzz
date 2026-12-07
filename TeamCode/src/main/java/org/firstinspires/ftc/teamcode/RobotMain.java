@@ -96,7 +96,7 @@ public class RobotMain {
 
         intake = new Intake(opmode);
         transfer = new Transfer(opmode);
-        transferSensors = new TransferSensors(opmode);
+        //transferSensors = new TransferSensors(opmode);
         flywheel = new Flywheel(opmode);
         PosServ = new ShootGateServo(opmode);
         ramp = Ramp.tryCreate(opmode);
