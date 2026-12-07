@@ -9,6 +9,7 @@ import com.pedropathing.utils.Angle;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.seattlesolvers.solverslib.command.CommandBase;
 
+import org.firstinspires.ftc.teamcode.IronConstants;
 import org.firstinspires.ftc.teamcode.RobotMain;
 import org.firstinspires.ftc.teamcode.Subsystems.turret.TurretPivot;
 import org.firstinspires.ftc.teamcode.WattageLib.lib.PPAssets;
@@ -36,7 +37,7 @@ public class AimAtGoal extends CommandBase {
      * Robot-relative shooter offset (inches) from robot center (+X forward, +Y left).
      * Negative X moves the effective shot origin toward the back of the robot.
      */
-    public static double SHOOTER_OFFSET_X_IN = -3.4;//-5.5;
+    public static double SHOOTER_OFFSET_X_IN = IronConstants.CompBot? 0.6358 : -3.4;//-5.5;
     public static double SHOOTER_OFFSET_Y_IN = 0.0;
 
     /** Analog trigger threshold above which aim is considered held. */

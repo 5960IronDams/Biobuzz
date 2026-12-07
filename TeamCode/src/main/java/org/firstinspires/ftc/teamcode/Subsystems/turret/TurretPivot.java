@@ -89,9 +89,9 @@ public class TurretPivot extends SubsystemBase {
     public static double PWM_ONLY_MAX_POWER = 0.15;
 
     /** Maximum CCW soft limit (deg, 0 = straight forward). Protects turret cabling. */
-    public static double MAX_ANGLE_DEG = 45.0;//180.0;
+    public static double MAX_ANGLE_DEG = 200.0;//45.0;//180.0;
     /** Maximum CW soft limit (deg, 0 = straight forward). Protects turret cabling. */
-    public static double MIN_ANGLE_DEG = -90.0;//-180.0;
+    public static double MIN_ANGLE_DEG = -200.0;//-90.0;//-180.0;
 
     /** Tolerance band (deg) within which the turret counts as at its setpoint. */
     public static double POSITION_TOLERANCE_DEG = 3.5;

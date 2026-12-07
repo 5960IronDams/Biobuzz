@@ -16,6 +16,7 @@ import org.firstinspires.ftc.teamcode.Subsystems.Hood;
 import org.firstinspires.ftc.teamcode.Subsystems.turret.TurretPivot;
 import org.firstinspires.ftc.teamcode.Subsystems.Intake;
 import org.firstinspires.ftc.teamcode.Subsystems.Ramp;
+import org.firstinspires.ftc.teamcode.Subsystems.RgbLights;
 import org.firstinspires.ftc.teamcode.Subsystems.ShootGateServo;
 import org.firstinspires.ftc.teamcode.Subsystems.Transfer;
 import org.firstinspires.ftc.teamcode.WattageLib.lib.ALLIANCE_COLOR;
@@ -50,6 +51,7 @@ public class RobotMain {
     public Transfer transfer;
     public Flywheel flywheel;
     public ShootGateServo PosServ;
+    public RgbLights lights;
     /** Front ramp (null if not in RC config). */
     @Nullable
     public Ramp ramp;
@@ -105,8 +107,9 @@ public class RobotMain {
             HardwareHealth.get().expect("TURRET");
         }
         hood = Hood.tryCreate(opmode);
+        lights = new RgbLights(opmode);
 
-        CommandF = new CommandFactory(follower, intake, transfer, flywheel, PosServ, turret, hood, opmode.hardwareMap);
+        CommandF = new CommandFactory(follower, intake, transfer, flywheel, PosServ, turret, hood, lights, opmode.hardwareMap);
 
         if (TELEMETRY_IO) {
             telemetryLogger = TelemetryFileLogger.create(
@@ -222,6 +225,7 @@ public class RobotMain {
         follower.update();
         if (visionFusion != null) visionFusion.correct(true);
         if (vision != null) vision.healthPing();
+        lights.periodic();
     }
 
     /** Draws the fused pose, turret aim ray, and raw MT1/MT2 vision poses on the Panels Field widget. */

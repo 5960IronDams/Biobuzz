@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.HardwareHealth;
 import org.firstinspires.ftc.teamcode.RobotMain;
+import org.firstinspires.ftc.teamcode.Subsystems.RgbLights;
 
 @TeleOp(name = "JowBy_TeleOp", group = "TeleOp")//red_
 
@@ -33,6 +34,8 @@ public class JowByTeleOp extends OpMode {
         if (robot != null && robot.turret != null) {
             robot.turret.rezeroAtStart();
         }
+        robot.lights.setColor(RgbLights.Color.RED);
+        robot.lights.startTeleOpMatchTimer();
     }
 
     @Override

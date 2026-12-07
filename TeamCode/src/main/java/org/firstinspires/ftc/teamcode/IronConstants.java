@@ -7,7 +7,7 @@ public class IronConstants {
     public static final Pose FieldXYMaxPoint = new Pose(141.0,141.0,0);
     public static final Pose FieldCenter = new Pose(FieldXYMaxPoint.x()/2,FieldXYMaxPoint.y()/2,0);
 
-    public static final String FLMotor = CompBot? "em1" : "leftFront";
+    public static final String FLMotor = CompBot? "em0" : "leftFront";
     public static final String FRMotor = CompBot? "m2" : "rightFront";
     public static final String RLMotor = CompBot? "em1" : "leftBack";
     public static final String RRMotor = CompBot? "m1" : "rightBack";
@@ -24,6 +24,10 @@ public class IronConstants {
     public static final String DriverSideServoName = CompBot? "es5" :"DSServo";
     public static final String PassengerSideServoName = CompBot? "c5" :"PSServo";
     public static final String UpperTransferSensorName = "uppersense";
+    /** Control Hub servo port 4 ("c4"): left goBILDA RGB indicator light. */
+    public static final String LeftRgbServoName = "c4";
+    /** Expansion Hub servo port 4 ("es4"): right goBILDA RGB indicator light. */
+    public static final String RightRgbServoName = "es4";
     // ---- Motor encoder constants ----
     /**
      * goBILDA 5203-series Yellow Jacket encoder: 28 ticks (PPR) per MOTOR-shaft

@@ -21,6 +21,7 @@ import org.firstinspires.ftc.teamcode.RobotMain;
 import org.firstinspires.ftc.teamcode.Subsystems.Flywheel;
 import org.firstinspires.ftc.teamcode.Subsystems.Hood;
 import org.firstinspires.ftc.teamcode.Subsystems.Intake;
+import org.firstinspires.ftc.teamcode.Subsystems.RgbLights;
 import org.firstinspires.ftc.teamcode.Subsystems.ShootGateServo;
 import org.firstinspires.ftc.teamcode.Subsystems.Transfer;
 import org.firstinspires.ftc.teamcode.Subsystems.turret.TurretPivot;
@@ -95,6 +96,7 @@ public class CommandFactory {
     public final ShootGateServo PosServ;
     public final TurretPivot turret;
     public final Hood hood;
+    public final RgbLights lights;
     public final HardwareMap hardwareMap;
 
     /** Shared alliance-aware aim tracker (null when turret is not present). */
@@ -168,6 +170,10 @@ public class CommandFactory {
 
     /** True while the fire half is feeding (updated by {@link #FireAtGoal()}). */
     private boolean firing = false;
+    /** True while {@link #FireManualAtGoal()} is active. */
+    private boolean manualFiring = false;
+    private enum ShootLightState { DISABLED, AIMING, READY }
+    private ShootLightState lastShootLightState = ShootLightState.DISABLED;
     /** Set when firing stopped the driver's intake; restored once firing is over. */
     private boolean intakeStoppedByFire = false;
     /** Driver-interrupt memory: a manual transfer command must not be instantly overridden. */
@@ -190,7 +196,7 @@ public class CommandFactory {
      */
     private final Command manualShootCmd;
 
-    public CommandFactory(Follower _follower, Intake _intake, Transfer _transfer, Flywheel _flywheel, ShootGateServo _posServ, TurretPivot _turret, Hood _hood, HardwareMap _hardwareMap) {
+    public CommandFactory(Follower _follower, Intake _intake, Transfer _transfer, Flywheel _flywheel, ShootGateServo _posServ, TurretPivot _turret, Hood _hood, RgbLights _lights, HardwareMap _hardwareMap) {
         follower = _follower;
         intake = _intake;
         transfer = _transfer;
@@ -198,6 +204,7 @@ public class CommandFactory {
         PosServ = _posServ;
         turret = _turret;
         hood = _hood;
+        lights = _lights;
         hardwareMap = _hardwareMap;
 
         // The shared aim model (alliance points + shot-aware tolerance).
@@ -211,8 +218,12 @@ public class CommandFactory {
         manualShootCmd = flywheel == null ? null : buildManualShoot();
     }
 
+    public CommandFactory(Follower _follower, Intake _intake, Transfer _transfer, Flywheel _flywheel, ShootGateServo _posServ, TurretPivot _turret, Hood _hood, HardwareMap _hardwareMap) {
+        this(_follower, _intake, _transfer, _flywheel, _posServ, _turret, _hood, null, _hardwareMap);
+    }
+
     public CommandFactory(Follower _follower, Intake _intake, Transfer _transfer, Flywheel _flywheel, ShootGateServo _posServ, TurretPivot _turret, HardwareMap _hardwareMap) {
-        this(_follower, _intake, _transfer, _flywheel, _posServ, _turret, null, _hardwareMap);
+        this(_follower, _intake, _transfer, _flywheel, _posServ, _turret, null, null, _hardwareMap);
     }
 
     // =====================================================================
@@ -397,6 +408,7 @@ public class CommandFactory {
         return new FunctionalCommand(
                 () -> {
                     firing = true;
+                    manualFiring = true;
                     fireSuppressedByDriver = false;
                     fireSuppressedForS = 0.0;
                     flywheelBandLatched = false;
@@ -445,6 +457,7 @@ public class CommandFactory {
                 },
                 (interrupted) -> {
                     firing = false;
+                    manualFiring = false;
                     closeGate();
                     if (transfer != null) transfer.stop();
                     setTransferState(FeedState.OFF);
@@ -573,8 +586,11 @@ public class CommandFactory {
                     if (turret != null) turret.BRAKE();
                     if (hood != null) hood.stow();
                     firing = false;
+                    manualFiring = false;
                     intakeStoppedByFire = false;
                     fireSuppressedByDriver = false; // a deliberate unlock re-arms for next time
+                    lastShootLightState = ShootLightState.DISABLED;
+                    if (lights != null) lights.setColor(RgbLights.Color.RED);
                     if (RobotMain.DASHBOARD) {
                         RobotMain.DashTelemetry.addData("Shoot latch (LT toggle)", "OFF (LB unlock)");
                         RobotMain.DashTelemetry.addData("Manual shoot latch (RT toggle)", "OFF (LB unlock)");
@@ -1325,6 +1341,40 @@ public class CommandFactory {
             }
             if (aim != null && !Double.isNaN(aim.activeDistanceIn)) {
                 RobotMain.DashTelemetry.addData("Target dist (in)", "%.1f", aim.activeDistanceIn);
+            }
+        }
+
+        updateShootLights();
+    }
+
+    private void updateShootLights() {
+        if (lights == null) {
+            return;
+        }
+        boolean manualActive = isManualShootActive() || manualFiring;
+        boolean autoActive = !manualActive && (firing || (autoShootCmd != null && autoShootCmd.isScheduled()));
+
+        ShootLightState nextState;
+        if (manualActive) {
+            nextState = lastManualReady ? ShootLightState.READY : ShootLightState.AIMING;
+        } else if (autoActive) {
+            nextState = getLatestReadiness().all ? ShootLightState.READY : ShootLightState.AIMING;
+        } else {
+            nextState = ShootLightState.DISABLED;
+        }
+
+        if (nextState != lastShootLightState) {
+            lastShootLightState = nextState;
+            switch (nextState) {
+                case DISABLED:
+                    lights.setColor(RgbLights.Color.RED);
+                    break;
+                case AIMING:
+                    lights.setColor(RgbLights.Color.YELLOW);
+                    break;
+                case READY:
+                    lights.setColor(RgbLights.Color.GREEN);
+                    break;
             }
         }
     }
