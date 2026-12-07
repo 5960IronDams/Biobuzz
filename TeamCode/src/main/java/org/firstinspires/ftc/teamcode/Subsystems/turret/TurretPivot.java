@@ -112,11 +112,11 @@ public class TurretPivot extends SubsystemBase {
     // =========================================================================
 
     /** Proportional gain (power per deg of error). Raising too high causes overshoot or oscillation. */
-    public static double kP = 0.042;
+    public static double kP = 0.030;
     /** Integral gain (power per deg*s of error, active only inside {@link #I_ZONE_DEG}). */
     public static double kI = 0.000;
     /** Derivative damping (power per deg/s of measured velocity). Higher values brake faster. */
-    public static double kD = 0.0019;
+    public static double kD = 0.0015;
     /** Static-friction feedforward (power) to overcome drivetrain stiction. */
     public static double kS = 0.060;
     /** Error (deg) at which {@link #kS} reaches full strength; tapers linearly to 0 at target. */
@@ -126,7 +126,7 @@ public class TurretPivot extends SubsystemBase {
     /** Maximum speed (deg/s) inside tolerance before {@link #IN_BAND_HOLD} cuts motor power to 0. */
     public static double SETTLE_VEL_DPS = 15.0;
     /** When true, cuts power inside {@link #POSITION_TOLERANCE_DEG} when stationary so motor BRAKE holds without buzzing. */
-    public static boolean IN_BAND_HOLD = true;
+    public static boolean IN_BAND_HOLD = false;
 
     /**
      * Profile-lite approach cap slope (power per deg of error) when {@link #PROFILE_LITE_ENABLED} is true.

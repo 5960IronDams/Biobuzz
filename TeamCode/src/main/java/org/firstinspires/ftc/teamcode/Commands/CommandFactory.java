@@ -50,7 +50,7 @@ public class CommandFactory {
     /** Target hood launch angle (deg, 0 = vertical up, 90 = horizontal) at each LUT distance. */
     public static double[] LUT_HOOD_DEGS = {19.831, 20.831, 24.831, 38.852, 45.852, 45.852};
     /** Estimated ball time-of-flight (s) at each LUT distance for shoot-on-the-move lead. */
-    public static double[] LUT_TOF_S = {0.35, 0.45, 0.52, 0.60, 0.70, 0.85};
+    public static double[] LUT_TOF_S = {0.100, 0.540, 0.596, 0.471, 0.440, 0.569};
 
     // ---- Manual align & shoot mode (Panels -> CommandFactory) ----
     /** Fixed flywheel RPM used by {@link #ManualShootAtGoal()} (turret does not move). */
@@ -112,11 +112,11 @@ public class CommandFactory {
 
     // ---- Flywheel readiness hysteresis ----
     /** Flywheel smoothed error (RPM) within which the wheel enters the "at speed" state. */
-    public static double FLYWHEEL_READY_ON_RPM = 85.0;
+    public static double FLYWHEEL_READY_ON_RPM = 65.0;
     /** Optional continuous dwell (s) within {@link #FLYWHEEL_READY_ON_RPM} before firing (0 = immediate). */
     public static double FLYWHEEL_SETTLE_DWELL_S = 0.0;
     /** Flywheel error (RPM) above which an already-ready wheel stops firing (wider to survive ball dips). */
-    public static double FLYWHEEL_READY_OFF_RPM = 175.0;
+    public static double FLYWHEEL_READY_OFF_RPM = 100.0;
 
     /** Extra margin (deg) added to live aim tolerance before an aligned turret drops out of ready state. */
     public static double AIM_HYST_EXIT_MARGIN_DEG = 2.0;

@@ -15,10 +15,13 @@ HOW TO USE:
        python ballistics_solver.py --sweep 12 108 6
      Or use fixed hood angles:
        python ballistics_solver.py --mode fixed_hood
+     Or compute time-of-flight (TOF) from the tuned CommandFactory LUTs:
+       python ballistics_solver.py --mode lut_tof
   3. Copy and paste the generated Java array declarations directly into CommandFactory.java:
        public static double[] LUT_DISTANCES_IN = { ... };
        public static double[] LUT_RPMS = { ... };
        public static double[] LUT_HOOD_DEGS = { ... };
+       public static double[] LUT_TOF_S = { ... };
 ========================================================================================
 
 COORDINATE & HARDWARE CONVENTIONS:
@@ -42,7 +45,7 @@ import sys
 
 # ---- Target and Shooter Field Geometry (inches) ----
 SHOOTER_HEIGHT_IN = 16.75          # Shooter exit / pivot height above floor (inches)
-TARGET_HEIGHT_IN = 48.0           # Target hive rim / basket center height above floor (inches)
+TARGET_HEIGHT_IN = 52.0           # Target hive rim / basket center height above floor (inches)
 TARGET_RADIUS_IN = 8.0            # Approximate opening radius of the hive (inches)
 
 # ---- Shooter Hardware Constraints ----
@@ -67,8 +70,8 @@ SPIN_PER_WHEEL_SURFACE = 0.75     # Backspin fraction relative to wheel surface 
 
 # ---- Flywheel Transfer & Slip Model ----
 # exit velocity = wheel_surface_speed * (EXIT_SPEED_PER_WHEEL_SURFACE - slip_at_high_rpm)
-EXIT_SPEED_PER_WHEEL_SURFACE = 0.35  # Nominal exit speed ratio at moderate RPM
-HIGH_SPEED_EFFICIENCY_DROP = 0.00    # Efficiency reduction at max RPM due to slip / compression
+EXIT_SPEED_PER_WHEEL_SURFACE = 0.6897  # Nominal exit speed ratio (calibrated to CommandFactory LUTs at 52 in)
+HIGH_SPEED_EFFICIENCY_DROP = 0.00     # Efficiency reduction at max RPM due to slip / compression
 
 # ---- Desired Trajectory Shape (Downward plunge into the hive) ----
 # Impact angle in degrees relative to horizontal (negative = downward)
@@ -76,17 +79,15 @@ HIGH_SPEED_EFFICIENCY_DROP = 0.00    # Efficiency reduction at max RPM due to sl
 DESIRED_IMPACT_ANGLE_CLOSE_DEG = -48.0
 DESIRED_IMPACT_ANGLE_FAR_DEG = -22.0
 
-# ---- Default LUT Breakpoints (distances in inches) ----
-# Matches the breakpoints in CommandFactory.java
+# ---- Default LUT Breakpoints & Empirical LUTs (ported from CommandFactory.java) ----
 DEFAULT_DISTANCES_IN = [6.0, 36.0, 48.0, 60.0, 72.0, 96.0]
-
-# Predefined / baseline hood angles for FIXED_HOOD mode or close-range clamping:
-DEFAULT_BASELINE_HOOD_DEGS = [16.831, 20.0, 26.0, 34.0, 42.0, 46.852]
+DEFAULT_BASELINE_RPMS = [1650.0, 1800.0, 1850.0, 1950.0, 2200.0, 2300.0]
+DEFAULT_BASELINE_HOOD_DEGS = [19.831, 20.831, 24.831, 38.852, 45.852, 45.852]
 
 # Close-range clamp: below this distance (inches), direct line-of-sight is blocked by the hive
 # or requires launch elevation steeper than MIN_HOOD_DEG. Clamp to baseline values.
 CLOSE_RANGE_CLAMP_DIST_IN = 18.0
-CLOSE_RANGE_BASE_RPM = 2500.0
+CLOSE_RANGE_BASE_RPM = 1650.0
 
 
 # ======================================================================================
@@ -391,6 +392,48 @@ class BiobuzzBallisticsSolver:
                 'status': 'OUT_OF_RANGE'
             }
 
+    def calibrate_exit_ratio(self, distances_in, rpms, hood_degs):
+        """Fit exit speed ratio from empirical (distance, rpm, hood) LUT points against target height."""
+        ratios = []
+        for d, rpm, hood in zip(distances_in, rpms, hood_degs):
+            if d < CLOSE_RANGE_CLAMP_DIST_IN or rpm <= 0.0:
+                continue
+            target_x_m = d * 0.0254
+            lo_v, hi_v = 1.0, 25.0
+            for _ in range(35):
+                mid_v = 0.5 * (lo_v + hi_v)
+                ok, h_err, _, _, _ = self.simulate(hood, mid_v, target_x_m)
+                if not ok or h_err < 0.0:
+                    lo_v = mid_v
+                else:
+                    hi_v = mid_v
+            ok, h_err, _, _, _ = self.simulate(hood, hi_v, target_x_m)
+            if ok and abs(h_err) < 0.04:
+                v_surface = (rpm * 2.0 * math.pi / 60.0) * self.wheel_radius_m
+                if v_surface > 1e-6:
+                    ratios.append(hi_v / v_surface)
+        if ratios:
+            self.exit_ratio = sum(ratios) / len(ratios)
+        return self.exit_ratio
+
+    def evaluate_lut_point(self, distance_in: float, rpm: float, hood_deg: float):
+        """Simulate a given (distance, rpm, hood) LUT entry to compute flight time and impact metrics."""
+        v_exit = self.rpm_to_exit_velocity(rpm)
+        ok, h_err_m, imp_deg, tof_s, z_max = self.simulate(hood_deg, v_exit, distance_in * 0.0254)
+        status = 'CLOSE_RANGE' if distance_in < CLOSE_RANGE_CLAMP_DIST_IN else ('VALID' if ok else 'SHORT')
+        return {
+            'distance_in': distance_in,
+            'hood_deg': hood_deg,
+            'launch_elevation_deg': 90.0 - hood_deg,
+            'rpm': rpm,
+            'exit_vel_mps': v_exit,
+            'impact_deg': imp_deg,
+            'tof_s': tof_s,
+            'apex_in': z_max * 39.3701,
+            'height_err_in': h_err_m * 39.3701,
+            'status': status
+        }
+
 
 # ======================================================================================
 # FORMATTING & CLI
@@ -400,15 +443,17 @@ def format_java_code(results, max_rpm):
     dist_strs = [f"{r['distance_in']:.1f}".rstrip('0').rstrip('.') for r in results]
     rpm_strs = [f"{int(round(r['rpm'] / 10.0) * 10)}" for r in results]
     hood_strs = [f"{r['hood_deg']:.3f}" for r in results]
+    tof_strs = [f"{r['tof_s']:.3f}" for r in results]
 
     lines = []
     lines.append("// ==========================================================================")
     lines.append("// BIOBUZZ 5960 BALLISTICS LOOKUP TABLE (GENERATED BY ballistics_solver.py)")
-    lines.append("// Copy & paste these 3 lines directly into CommandFactory.java")
+    lines.append("// Copy & paste these 4 lines directly into CommandFactory.java")
     lines.append("// ==========================================================================")
     lines.append(f"public static double[] LUT_DISTANCES_IN = {{{', '.join(dist_strs)}}};")
     lines.append(f"public static double[] LUT_RPMS = {{{', '.join(rpm_strs)}}}; // max observed RPM is {int(max_rpm)}")
     lines.append(f"public static double[] LUT_HOOD_DEGS = {{{', '.join(hood_strs)}}};")
+    lines.append(f"public static double[] LUT_TOF_S = {{{', '.join(tof_strs)}}};")
     return "\n".join(lines)
 
 
@@ -433,8 +478,8 @@ def main():
                         help="List of distances (inches) to solve for.")
     parser.add_argument("--sweep", nargs=3, type=float, metavar=("START", "END", "STEP"), default=None,
                         help="Generate a dense table sweep from START to END by STEP (inches).")
-    parser.add_argument("--mode", choices=["auto", "fixed_hood"], default="auto",
-                        help="'auto' optimizes hood & RPM (IndianaJoe style). 'fixed_hood' solves RPM for default hood angles.")
+    parser.add_argument("--mode", choices=["auto", "fixed_hood", "lut_tof"], default="auto",
+                        help="'auto' optimizes hood & RPM; 'fixed_hood' solves RPM for baseline hood angles; 'lut_tof' simulates the ported CommandFactory LUTs to generate TOF.")
 
     # Hardware & Geometry overrides
     parser.add_argument("--shooter-height", type=float, default=SHOOTER_HEIGHT_IN, help="Shooter exit height (inches)")
@@ -451,7 +496,7 @@ def main():
     parser.add_argument("--air-density", type=float, default=AIR_DENSITY_KG_M3, help="Air density (kg/m^3)")
     parser.add_argument("--drag-cd", type=float, default=DRAG_COEFFICIENT, help="Drag coefficient Cd")
     parser.add_argument("--magnus-cl", type=float, default=MAGNUS_LIFT_COEFFICIENT, help="Magnus lift coefficient Cl")
-    parser.add_argument("--exit-ratio", type=float, default=EXIT_SPEED_PER_WHEEL_SURFACE, help="Exit speed per wheel surface speed")
+    parser.add_argument("--exit-ratio", type=float, default=None, help=f"Exit speed per wheel surface speed (default: {EXIT_SPEED_PER_WHEEL_SURFACE}; auto-fitted in lut_tof mode)")
     parser.add_argument("--eff-drop", type=float, default=HIGH_SPEED_EFFICIENCY_DROP, help="High speed efficiency drop")
     parser.add_argument("--impact-close", type=float, default=DESIRED_IMPACT_ANGLE_CLOSE_DEG, help="Target close impact angle (deg, negative=down)")
     parser.add_argument("--impact-far", type=float, default=DESIRED_IMPACT_ANGLE_FAR_DEG, help="Target far impact angle (deg, negative=down)")
@@ -471,7 +516,7 @@ def main():
         air_density=args.air_density,
         drag_cd=args.drag_cd,
         magnus_cl=args.magnus_cl,
-        exit_ratio=args.exit_ratio,
+        exit_ratio=EXIT_SPEED_PER_WHEEL_SURFACE if args.exit_ratio is None else args.exit_ratio,
         eff_drop=args.eff_drop,
         impact_close=args.impact_close,
         impact_far=args.impact_far
@@ -490,7 +535,13 @@ def main():
         distances = DEFAULT_DISTANCES_IN
 
     results = []
-    if args.mode == "fixed_hood" and len(distances) == len(DEFAULT_BASELINE_HOOD_DEGS):
+    if args.mode == "lut_tof":
+        if args.exit_ratio is None:
+            fitted = solver.calibrate_exit_ratio(DEFAULT_DISTANCES_IN, DEFAULT_BASELINE_RPMS, DEFAULT_BASELINE_HOOD_DEGS)
+            print(f"\nCalibrated exit speed ratio to target height {args.target_height:.1f} in: {fitted:.4f}")
+        for d, rpm, h in zip(DEFAULT_DISTANCES_IN, DEFAULT_BASELINE_RPMS, DEFAULT_BASELINE_HOOD_DEGS):
+            results.append(solver.evaluate_lut_point(d, rpm, h))
+    elif args.mode == "fixed_hood" and len(distances) == len(DEFAULT_BASELINE_HOOD_DEGS):
         for d, h in zip(distances, DEFAULT_BASELINE_HOOD_DEGS):
             results.append(solver.solve_fixed_hood(d, h))
     else:

@@ -21,6 +21,22 @@ Keep historical change notes, debugging post-mortems, tuning history, and multi-
 
 ---
 
+## 2026-11-24 — Turret Deadzone Removal
+- **Files touched:** `Subsystems/turret/TurretPivot.java`, `Commands/AimAtGoal.java`.
+- **Context / Why:**
+  - Disabled `TurretPivot.IN_BAND_HOLD` (`true -> false`) and zeroed `AimAtGoal.YAW_FF_DEADBAND_DPS` (`5.0 -> 0.0`).
+  - Previously, slow drift rates (`< 5 deg/s`) got zeroed out by `YAW_FF_DEADBAND_DPS`, causing `IN_BAND_HOLD` to cut motor power inside `±3.5°` (`POSITION_TOLERANCE_DEG`) and let the turret lag behind slow SOTM/drifting targets. Disabling both keeps continuous PID + `kV` tracking active all the way to `0°` (`KS_ENGAGE_DEG = 0.25°` still suppresses `kS` micro-chatter at rest).
+
+---
+
+## 2026-11-24 — Ballistics Solver 52 in Goal, LUT Port & TOF Update
+- **Files touched:** `WattageLib/Ballistics/ballistics_solver.py`, `Commands/CommandFactory.java`.
+- **Context / Why:**
+  - Updated `ballistics_solver.py` `TARGET_HEIGHT_IN` (`48.0 -> 52.0` in) and ported `CommandFactory`'s empirically tuned `LUT_DISTANCES_IN`, `LUT_RPMS` (`DEFAULT_BASELINE_RPMS`), and `LUT_HOOD_DEGS` (`DEFAULT_BASELINE_HOOD_DEGS`) into the generator.
+  - Added `--mode lut_tof` (`calibrate_exit_ratio()` + `evaluate_lut_point()`) and `LUT_TOF_S` output in `format_java_code()`. Fitting the ported LUTs against the 52 in goal yielded `EXIT_SPEED_PER_WHEEL_SURFACE = 0.6897` (replacing the pre-rebuild `0.35` value) and `LUT_TOF_S = {0.100, 0.540, 0.596, 0.471, 0.440, 0.569}`, which was written back into `CommandFactory.java`.
+
+---
+
 ## 2026-11-23 — Post-Turn Settle Speedup (`st2` Follow-up)
 - **Files touched:** `Subsystems/turret/TurretPivot.java`, `Subsystems/turret/TurretTracker.java`, `Commands/AimAtGoal.java`.
 - **Context / Why (from `st2` capture analysis):**

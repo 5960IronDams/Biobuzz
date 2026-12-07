@@ -141,10 +141,12 @@ public class TurretTracker {
     private int wrapEvents = 0;
 
     // ---- CRT cross-check state ----
-    /** Latched: the every-loop encoder-A cross-check failed more than CRT_CROSSCHECK_FAIL_LIMIT times. */
+    /** True while the every-loop encoder-A cross-check fails; auto-clears on recovery. */
     private boolean faultCrtCrosscheck = false;
     /** Consecutive cross-check failures (reset on a pass). */
     private int crtCrosscheckFails = 0;
+    /** Consecutive cross-check passes while faulted (clears the fault once it hits the limit). */
+    private int crtCrosscheckGoods = 0;
     /** Last cross-check error in TURRET degrees (NaN = not checked yet / skipped). */
     private double crtCrosscheckErrDeg = Double.NaN;
 
@@ -499,12 +501,14 @@ public class TurretTracker {
             }
             boolean pwmSettled = Double.isNaN(absLastChangeTime)
                     || (now - absLastChangeTime) >= MOTOR_ENC_REST_SETTLE_S;
-            if (Math.abs(velocityDegPerSec) <= MOTOR_ENC_REST_ANCHOR_VEL_DPS && pwmSettled) {
+            boolean atAnchorVel = Math.abs(velocityDegPerSec) <= MOTOR_ENC_REST_ANCHOR_VEL_DPS;
+            if (atAnchorVel && pwmSettled) {
                 anchorAtRest(revs);
             } else if (deltaRevs != 0.0) {
                 recordMovingAnchorCorr(revs);
             }
-            crossCheckAgainstPartner();
+            // Wait until the rest anchor can snap motor-encoder drift before counting failures.
+            crossCheckAgainstPartner(atAnchorVel && !pwmSettled);
             return true;
         }
 
@@ -557,7 +561,7 @@ public class TurretTracker {
                 && (now - absLastChangeTime) > ABS_VELOCITY_STALE_S) {
             computeVelocity(0, dtSec);
         }
-        crossCheckAgainstPartner();
+        crossCheckAgainstPartner(false);
         return true;
     }
 
@@ -569,12 +573,12 @@ public class TurretTracker {
     /**
      * Every-loop cross-check: the tracked turret angle predicts encoder A's
      * reading; persistent disagreement (a slipped magnet / drifting chain)
-     * latches CRT_CROSSCHECK. The tolerance is speed-aware: encoder A's PWM
-     * refreshes at ~10 Hz, so while moving it is up to ~0.1 s stale vs the
-     * tracked stream — legitimate disagreement grows with speed
-     * (TurretCrt.CRT_CROSSCHECK_STALE_S).
+     * raises CRT_CROSSCHECK, which auto-clears once agreement returns. The
+     * tolerance is speed-aware: encoder A's PWM refreshes at ~10 Hz, so while
+     * moving it is up to ~0.1 s stale vs the tracked stream — legitimate
+     * disagreement grows with speed (TurretCrt.CRT_CROSSCHECK_STALE_S).
      */
-    private void crossCheckAgainstPartner() {
+    private void crossCheckAgainstPartner(boolean waitingForRestAnchor) {
         if (!(absoluteSource instanceof OctoQuadAbsoluteSource)) {
             return;
         }
@@ -593,20 +597,28 @@ public class TurretTracker {
             if (TurretCrt.CRT_CHECK_MAX_SPEED_DPS <= 0
                     || Math.abs(velocityDegPerSec) <= TurretCrt.CRT_CHECK_MAX_SPEED_DPS) {
                 if (Math.abs(crtCrosscheckErrDeg) > tol) {
-                    crtCrosscheckFails++;
-                    if (crtCrosscheckFails >= TurretCrt.CRT_CROSSCHECK_FAIL_LIMIT
-                            && !faultCrtCrosscheck) {
-                        faultCrtCrosscheck = true;
-                        Log.e("IronLog", "TurretTracker CRT cross-check FAILED: tracked-vs-A error "
-                                + String.format(Locale.US, "%+.2f deg (speed-aware limit %.2f)",
-                                crtCrosscheckErrDeg, tol)
-                                + " after " + crtCrosscheckFails
-                                + " consecutive loops — check the A-encoder pinion/magnet.");
+                    crtCrosscheckGoods = 0;
+                    if (!waitingForRestAnchor) {
+                        crtCrosscheckFails++;
+                        if (crtCrosscheckFails >= TurretCrt.CRT_CROSSCHECK_FAIL_LIMIT
+                                && !faultCrtCrosscheck) {
+                            faultCrtCrosscheck = true;
+                            Log.e("IronLog", "TurretTracker CRT cross-check FAILED: tracked-vs-A error "
+                                    + String.format(Locale.US, "%+.2f deg (speed-aware limit %.2f)",
+                                    crtCrosscheckErrDeg, tol)
+                                    + " after " + crtCrosscheckFails
+                                    + " consecutive loops — check the A-encoder pinion/magnet.");
+                        }
                     }
                 } else {
                     crtCrosscheckFails = 0;
-                    // A pass clears the counter only — latched faults stay
-                    // until clearFaults().
+                    if (faultCrtCrosscheck
+                            && ++crtCrosscheckGoods >= TurretCrt.CRT_CROSSCHECK_FAIL_LIMIT) {
+                        faultCrtCrosscheck = false;
+                        crtCrosscheckGoods = 0;
+                        Log.i("IronLog", "TurretTracker CRT cross-check recovered ("
+                                + TurretCrt.CRT_CROSSCHECK_FAIL_LIMIT + " good loops)");
+                    }
                 }
             }
         } else {
@@ -862,7 +874,7 @@ public class TurretTracker {
         return bootDirMismatch;
     }
 
-    /** True when the encoder-A cross-check latched a failure (slipped magnet / drifting chain). */
+    /** True while the encoder-A cross-check is failing (auto-clears once agreement returns). */
     public boolean isCrtCrosscheckFaulted() {
         return faultCrtCrosscheck;
     }
@@ -944,6 +956,7 @@ public class TurretTracker {
     public void clearFaults() {
         faultCrtCrosscheck = false;
         crtCrosscheckFails = 0;
+        crtCrosscheckGoods = 0;
         faultMotorEnc = false;
         faultAbsStreamLost = false;
         absLostStreak = 0;
@@ -958,7 +971,7 @@ public class TurretTracker {
     }
 
     /**
-     * What a re-zero does to the tracker: clear the CRT-crosscheck latch and the
+     * What a re-zero does to the tracker: clear the CRT-crosscheck fault and the
      * hybrid motor-encoder read fault (a fresh absolute anchor re-arms the hybrid),
      * but keep the diagnostic glitch counters — they describe the session, not
      * the current anchor.
@@ -966,6 +979,7 @@ public class TurretTracker {
     public void resetForRezero() {
         faultCrtCrosscheck = false;
         crtCrosscheckFails = 0;
+        crtCrosscheckGoods = 0;
         crtCrosscheckErrDeg = Double.NaN;
         faultMotorEnc = false;
         motorEncMode = resolveMotorEncMode();

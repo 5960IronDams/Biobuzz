@@ -76,7 +76,7 @@ public class VisionFusion {
 
     // ================= Base Measurement Variances (R) =================
     /** Base XY measurement variance (in^2). Lower = higher trust in vision XY. */
-    public static double BASE_R_XY = 0.46;
+    public static double BASE_R_XY = 0.36;
     /** Base MT1 heading measurement variance (rad^2). Lower = faster heading pull. */
     public static double BASE_R_HEADING = 0.05;
 

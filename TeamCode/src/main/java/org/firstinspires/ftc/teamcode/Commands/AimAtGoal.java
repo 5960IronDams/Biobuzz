@@ -60,12 +60,12 @@ public class AimAtGoal extends CommandBase {
      * Minimum |target angular rate| (deg/s) before feedforward is applied. Higher
      * values prevent small velocity vibrations from moving the turret setpoint.
      */
-    public static double YAW_FF_DEADBAND_DPS = 5.0;
+    public static double YAW_FF_DEADBAND_DPS = 0.0;
     /**
      * Shoot-on-the-move lead multiplier (0 = stationary aim only, 1.0 = full velocity lead).
      * Shifts the virtual target opposite to shooter velocity * time-of-flight.
      */
-    public static double MOVING_LEAD_SCALAR = 1.0;
+    public static double MOVING_LEAD_SCALAR = 1.25;
     /**
      * Maximum virtual-target lead shift (inches) applied by shoot-on-the-move.
      * Clamps velocity spikes so the aim point cannot jump unrealistically far.
