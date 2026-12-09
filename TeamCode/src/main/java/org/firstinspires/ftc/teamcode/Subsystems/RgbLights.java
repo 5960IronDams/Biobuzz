@@ -81,7 +81,7 @@ public class RgbLights extends SubsystemBase {
     // ---- Panels live-tunable settings (Panels -> RgbLights) ----
 
     /** Scene shown automatically while the robot is waiting in Init. */
-    public static Scene INIT_SCENE = Scene.RAINBOW;
+    public static Scene INIT_SCENE = Scene.POLICE;
 
     /** Seconds per Red/Blue swap in {@link Scene#POLICE} (smaller = faster). */
     public static double POLICE_INTERVAL_S = 0.35;

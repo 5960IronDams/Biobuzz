@@ -117,8 +117,7 @@ public class KeyBindings {
                 .whenActive(robot.transfer.holdCmd())
                 .whenInactive(robot.transfer.stopCmd());
         new Trigger(() -> DriveController.b().get() && !isShooting())
-                .whenActive(robot.transfer.reverseHoldCmd())
-                .whenInactive(robot.transfer.stopCmd());
+                .whileActiveOnce(robot.CommandF.reverseTransferCmd(), true);
 
         // Gate servo (Driver Y = toggle, X + Dpad Left/Right = nudge)
         DriveController.y().whenActive(robot.PosServ.toggleCmd());

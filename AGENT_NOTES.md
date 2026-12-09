@@ -21,6 +21,51 @@ Keep historical change notes, debugging post-mortems, tuning history, and multi-
 
 ---
 
+## 2026-12-09 — Intake (13.7:1 + 80T:60T) & Transfer (5.2:1) Gear Ratio Update
+- **Files touched:** `Subsystems/Intake.java`, `Subsystems/Transfer.java`.
+- **Context / Why:**
+  - Switched `Intake` from 19.2:1 direct (`537.6` TPR, `290` RPM) to a 13.7:1 motor driving an 80T -> 60T gear stage (`13.7 * 60 / 80 = 10.275:1` overall, `TICKS_PER_REV = 287.7`, `~580` RPM no-load at the 60T roller) with `INTAKE_RPM = 450.0` (`~2158` tps).
+  - Switched `Transfer` from 19.2:1 (`537.6` TPR, `200` RPM) back to 5.2:1 (`TICKS_PER_REV = 145.6`, `1150` RPM no-load) with `TRANSFER_RPM = 600.0` (`1456` tps, matching the earlier 5.2:1 setpoint).
+- **Notes for future sessions:**
+  - Verify `Intake.MOTOR_REVERSED` on the robot (an 80T -> 60T spur gear stage flips shaft direction if it replaced a direct/belt drive) and re-check `kP`/`kF` and target RPMs live in Panels under ball load.
+
+---
+
+## 2026-12-09 — CompBot Turret OctoQuad Channel & CRT Offset Swap (`panels-capture-20261209-172535.json`)
+- **Files touched:** `Subsystems/turret/OctoQuadAbsoluteSource.java`, `Subsystems/turret/TurretCrt.java`.
+- **Context / Why:**
+  - Capture `panels-capture-20261209-172535.json` showed `Turret CRT crosscheck` drifting from `+12.18°` down to `+4.91°` across a `96°` sweep (`CRT_CROSSCHECK` latched) because OctoQuad ports `6` and `7` were swapped relative to the 31T/32T pinions: port `6` turned `5.63` enc-revs/turret-rev (`176/31 = 5.677`, 31T = Encoder A) while port `7` turned `5.46` enc-revs/turret-rev (`176/32 = 5.500`, 32T = Encoder B). Both direction flags (`ENCODER_REVERSED = true`, `ENCODER_A_REVERSED = true`) were already correct.
+  - Swapped channels in code (`TURRET_OCTOQUAD_CHANNEL = 7`, `CRT_ENCODER_A_OCTOQUAD_CHANNEL = 6`) and swapped the CompBot bench zero offsets (`CRT_ZERO_OFFSET_A_REV = 170.0 / 1024.0`, `CRT_ZERO_OFFSET_B_REV = 610.0 / 1024.0`; previous Oldbot reference was `A = 250.0 / 1024.0`, `B = 963.0 / 1024.0`). Offline replay over the capture confirms `CRT crosscheck` stays within `-0.99°..+0.73°`.
+- **Notes for future sessions:**
+  - Port `7` (32T) also showed ~`3°` turret deadband/frozen raw `us` during starts and reversals (`594 us` then `184 us`) even while the motor and port `6` moved—watch mechanical shaft/coupler/gear mesh play on that encoder if `CRT_CROSSCHECK` or backlash persists.
+  - On the first boot after changing `TURRET_OCTOQUAD_CHANNEL` / `CRT_ENCODER_A_OCTOQUAD_CHANNEL`, `OctoQuadAbsoluteSource` re-writes flash (`resetEverything()` + `saveParametersToFlash()`), so restart the OpMode once more if the first init flags `ABS_BOOT_UNSTABLE`.
+
+---
+
+## 2026-12-09 — CompBot Pedro `ForesightConfig` Fix (`panels-capture-20261209-164345.json`)
+- **Files touched:** `Subsystems/pedro/Constants.java`.
+- **Context / Why:**
+  - Capture `panels-capture-20261209-164345.json` (`R_ShootPark` at ~45 ms loop time) showed three coupled symptoms on CompBot: slow curved acceleration (`9.05–11.8s` at ~12–15 in/s), `+8.33 in` Y overshoot at `ToPark` end (`13.25–13.76s`), and continuous `5–8 in/s` forward-axis limit-cycle oscillation during `HOLD` (`2.83–9.00s` at `90°` heading).
+  - **Root cause 1 (Corrupted `ForwardTranslational` fit):** `primaryTranslationalForward` (`11.8136`) and `secondaryTranslationalForward` (`4.3648`) corresponded to an impossible `tau = 7.10 s` system-ID regression (`kV = 0.015987`, `K = 62.55 in/s`). That made even `0.15–0.25 in` forward error command `0.65–1.0` power, causing 45 ms discrete-time limit cycling in `HOLD` and saturating `ForesightPowerAllocator` `translationalVector` ahead of `driveVector` on curved paths. Replaced with `0.50` / `0.185` (matching `tau ≈ 0.30 s` with `ALPHA_LARGE = 10.2`, `ALPHA_SMALL = 6.2`, `kV = 0.015987`, consistent with `TestBot`'s `0.512` / `0.189` at `tau = 0.332 s`).
+  - **Root cause 2 (Missing deceleration/braking settings):** CompBot omitted `maxDecelerationScale` (default `NONE`, so `coast()` never tapered velocity before endpoints), `maxBrakingPower` (default `0.2`, starving reverse braking on fast stops), and `brakeAggression` (default `1.0`). Added `maxDecelerationScale = 0.9`, `maxBrakingPower = 0.6`, and `brakeAggression = 0.8` matching the tuned `TestBot` block.
+- **Notes for future sessions:**
+  - If CompBot still slightly overshoots or feels too soft in forward settling (< 2.5 in), nudge `secondaryTranslationalForward` between `0.15` and `0.22` and `primaryTranslationalForward` between `0.42` and `0.55`, or raise `maxBrakingPower` (`0.6 -> 0.7`) if long fast paths overshoot.
+
+---
+
+## 2026-12-07 — Auto Hive-Tip Check (`isHiveTipped` & `autoShootIfNotTipped`)
+- **Files touched:** `Subsystems/Vision/VisionFusion.java`, `Autos/AutoOpModeBase.java`.
+- **Context / Why:**
+  - Added `VisionFusion.isHiveTipped(boolean shootIfNoSolve)` (plus no-arg `isHiveTipped()` defaulting `shootIfNoSolve = true`) and `VisionFusion.resetTipCheck()` to let Auto routines check whether the visible hive cluster is tipped before shooting.
+  - Because `VisionFusion.correct()` runs every loop (~20–50 Hz) while Limelight updates at ~10 Hz (only deduplicated within `SAME_FRAME_MAX_NS = 10 ms`), `recordTipSample()` deduplicates repeated cached packets and records unique, non-stale `clusterOnly` MT1 attitude solves into a 16-slot ring buffer with back-dated capture timestamps (`nowNs - stalenessMs`), ignoring MT2-only frames (whose Z/pitch/roll are 0).
+  - Recording happens right after packet dedup/staleness check so tipped solves that project into `NoVisionZones` or trigger `reject-seed` are still captured as tipped evidence without affecting Kalman fusion or `TipSanityFilter` teleport history.
+  - `isHiveTipped(shootIfNoSolve)` evaluates unique samples within `TIP_CHECK_WINDOW_MS` (default `500 ms`) captured after `resetTipCheck()`, requiring `tippedCount >= TIP_MIN_REJECT_FRAMES` (`2`) and `tippedCount >= uprightCount` to report `true` (tipped), and returning `!shootIfNoSolve` when zero valid solves arrive.
+  - Added `AutoOpModeBase.autoShootIfNotTipped(...)` composite helper (`resetTipCheck()` -> `WaitCommand(400)` -> `ConditionalCommand` on `isHiveTipped(shootIfNoSolve)`).
+- **Notes for future sessions:**
+  - Tunable in Panels under `VisionFusion`: `TIP_CHECK_WINDOW_MS` (`500.0`), `TIP_MIN_REJECT_FRAMES` (`2`). Tilt/height thresholds continue to come from `TipSanityFilter` (`MAX_BOT_PITCH_DEG`, `MAX_BOT_ROLL_DEG`, `CAM_Z_MIN_M`, `CAM_Z_MAX_M`).
+
+---
+
 ## 2026-11-24 — Turret Deadzone Removal
 - **Files touched:** `Subsystems/turret/TurretPivot.java`, `Commands/AimAtGoal.java`.
 - **Context / Why:**

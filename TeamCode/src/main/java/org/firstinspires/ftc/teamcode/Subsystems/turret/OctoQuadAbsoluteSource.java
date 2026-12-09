@@ -17,10 +17,10 @@ public class OctoQuadAbsoluteSource implements AbsoluteAngleSource {
     // ---- Wiring + PWM window config (Panels -> OctoQuadAbsoluteSource) ----
 
     /** OctoQuad channel carrying the TRACKING encoder's (B, 32T pinion) ABS PWM wire. */
-    public static int TURRET_OCTOQUAD_CHANNEL = 6;
+    public static int TURRET_OCTOQUAD_CHANNEL = 7;
 
     /** OctoQuad channel carrying encoder A's (31T pinion, CRT partner) ABS PWM wire. */
-    public static int CRT_ENCODER_A_OCTOQUAD_CHANNEL = 7;
+    public static int CRT_ENCODER_A_OCTOQUAD_CHANNEL = 6;
 
     /**
      * Channel banking applied at init (re-applied only on OpMode restart):

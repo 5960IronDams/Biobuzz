@@ -32,9 +32,13 @@ public class Intake extends SubsystemBase {
     Telemetry telemetry = PanelsTelemetry.INSTANCE.getFtcTelemetry();
 
     // ---- Panels tuning ----
-    public static double INTAKE_RPM = 290; // max measured speed 300 @ 19.2:1
-    /** goBILDA 5203 Yellow Jacket geared 19.2:1 = 28 PPR x 19.2 = 537.6 (IronConstants helper - same motor + ratio as the transfer). */
-    public static double TICKS_PER_REV = IronConstants.gobilda5203TicksPerRev(19.2);
+    /** Target intake roller speed (RPM); higher = faster intake (13.7:1 motor -> 80T:60T = ~580 RPM no-load). */
+    public static double INTAKE_RPM = 450.0;
+    /**
+     * Encoder ticks per final intake roller revolution: goBILDA 5203 13.7:1 motor
+     * driving an 80T -> 60T gear stage = 28 PPR x 13.7 x (60 / 80) = 287.7.
+     */
+    public static double TICKS_PER_REV = IronConstants.gobilda5203TicksPerRev(13.7 * 60.0 / 80.0);
     public static double kP = 20;
     public static double kI = 0;
     public static double kD = 0;

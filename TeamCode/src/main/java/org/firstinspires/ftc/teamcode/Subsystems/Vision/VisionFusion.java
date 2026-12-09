@@ -63,6 +63,10 @@ public class VisionFusion {
     public static double MAX_BOT_PITCH_DEG = 12.0;
     /** Reject when |botpose roll| exceeds this (degrees). 0 disables. */
     public static double MAX_BOT_ROLL_DEG = 12.0;
+    /** Rolling window (ms) of unique vision frames inspected by {@link #isHiveTipped(boolean)}. */
+    public static double TIP_CHECK_WINDOW_MS = 500.0;
+    /** Minimum tipped frames in the window required before {@link #isHiveTipped(boolean)} reports true. */
+    public static int TIP_MIN_REJECT_FRAMES = 2;
 
     // ================= MT2 Seed Agreement =================
     /** XY variance multiplier applied when |seed - returned MT2 yaw| reaches {@link #YAW_AGR_MAX_DEG}. 0 or 1 disables. */
@@ -201,6 +205,19 @@ public class VisionFusion {
     /** Stage 1 sanity filter (stateless except last-accepted teleport check). */
     private final TipSanityFilter tipFilter = new TipSanityFilter();
 
+    // ---- rolling window of unique MT1 hive-tip samples (for Auto shooting decisions) ----
+    private static final int TIP_HISTORY_CAP = 16;
+    private final long[] tipSampleCaptureNs = new long[TIP_HISTORY_CAP];
+    private final boolean[] tipSampleTipped = new boolean[TIP_HISTORY_CAP];
+    private int tipSampleHead = 0;
+    private long tipCheckResetNs = 0L;
+    private boolean hasLastTipPacket = false;
+    private int lastTipPktTags = 0;
+    private long lastTipPktStaleMs = 0L;
+    private double lastTipPktPitch = Double.NaN;
+    private double lastTipPktRoll = Double.NaN;
+    private double lastTipPktZ = Double.NaN;
+
     // ---- same-frame dedup (two correct() calls per TeleOp loop) ----
     /**
      * Max ns between polls to treat a bit-identical packet as the same LL
@@ -297,6 +314,7 @@ public class VisionFusion {
         if (NoVisionZones.isInNoVisionZone(fused)) {
             lastStatus = "in-no-vision-zone";
             tipFilter.reset();
+            resetTipCheck();
             return;
         }
 
@@ -351,6 +369,9 @@ public class VisionFusion {
         lastFrameYaw = rd.llYawDeg;
         lastFrameStale = rd.stalenessMs;
         lastVision = rd.pedroPose;
+        if (rd.stalenessMs <= MAX_STALENESS_MS) {
+            recordTipSample(rd, nowNs);
+        }
         // Raw per-solve snapshot for the dashboard overlay (drawn even when the
         // frame later rejects — a stale/dropped solve still shows its last pose).
         // If MT1 has suffered a planar ambiguity flip or collinear degenerate solve
@@ -704,6 +725,7 @@ public class VisionFusion {
                 RobotMain.DashTelemetry.addData("Tip/solveSpeedIps", "%.1f", sanity.speedIps);
             }
         }
+        RobotMain.DashTelemetry.addData("Tip/hiveTipped", isHiveTipped(true));
         RobotMain.DashTelemetry.addData("Fusion/status", lastStatus);
         RobotMain.DashTelemetry.addData("Fusion/active", isActive());
         if (vision != null) {
@@ -814,11 +836,106 @@ public class VisionFusion {
     // ---- accessors (tuning OpModes / tests) ----
     public void reset() {
         tipFilter.reset();
+        resetTipCheck();
         initSinSum = 0.0;
         initCosSum = 0.0;
         initYawCount = 0;
         lastInitHeadingDeg = Double.NaN;
         initSnapped = false;
+    }
+
+    /**
+     * Clears the hive-tip sample window so only frames captured after this call
+     * count toward {@link #isHiveTipped(boolean)}. Call right before pausing to check.
+     */
+    public void resetTipCheck() {
+        tipCheckResetNs = System.nanoTime();
+        for (int i = 0; i < TIP_HISTORY_CAP; i++) {
+            tipSampleCaptureNs[i] = 0L;
+            tipSampleTipped[i] = false;
+        }
+        hasLastTipPacket = false;
+    }
+
+    /**
+     * Returns true if recent cluster-tag solves show the visible hive is tipped.
+     * Defaults to shooting ({@code false}) if no valid attitude solves arrived in the window.
+     */
+    public boolean isHiveTipped() {
+        return isHiveTipped(true);
+    }
+
+    /**
+     * Checks recent unique MT1 attitude solves (within {@link #TIP_CHECK_WINDOW_MS} and since
+     * {@link #resetTipCheck()}) to decide whether the visible hive is tipped.
+     *
+     * @param shootIfNoSolve Fallback when zero valid attitude solves arrived:
+     *                       {@code true} returns {@code false} (safe to shoot),
+     *                       {@code false} returns {@code true} (skip shot).
+     * @return {@code true} when at least {@link #TIP_MIN_REJECT_FRAMES} tipped frames were
+     *         seen and tipped frames are at least as common as upright frames.
+     */
+    public boolean isHiveTipped(boolean shootIfNoSolve) {
+        long nowNs = System.nanoTime();
+        long windowCutoffNs = nowNs - (long) (TIP_CHECK_WINDOW_MS * 1_000_000.0);
+        long cutoffNs = Math.max(windowCutoffNs, tipCheckResetNs);
+
+        int tippedCount = 0;
+        int uprightCount = 0;
+        for (int i = 0; i < TIP_HISTORY_CAP; i++) {
+            long t = tipSampleCaptureNs[i];
+            if (t > 0L && t >= cutoffNs) {
+                if (tipSampleTipped[i]) {
+                    tippedCount++;
+                } else {
+                    uprightCount++;
+                }
+            }
+        }
+        int total = tippedCount + uprightCount;
+        if (total == 0) {
+            return !shootIfNoSolve;
+        }
+        return tippedCount >= TIP_MIN_REJECT_FRAMES && tippedCount >= uprightCount;
+    }
+
+    /** Records one unique MT1 cluster-tag attitude sample into the rolling tip-check buffer. */
+    private void recordTipSample(Vision.Reading rd, long nowNs) {
+        if (!rd.clusterOnly) {
+            return;
+        }
+        double pitch = Vision.ATTITUDE_FROM_MT1 ? Math.abs(rd.mt1PitchDeg) : Math.abs(rd.botPitchDeg);
+        double roll = Vision.ATTITUDE_FROM_MT1 ? Math.abs(rd.mt1RollDeg) : Math.abs(rd.botRollDeg);
+        double zM = Vision.ATTITUDE_FROM_MT1 ? rd.mt1ZMeters : rd.botZMeters;
+        if (!Double.isFinite(pitch) || !Double.isFinite(roll) || !Double.isFinite(zM)) {
+            return;
+        }
+        // Ignore repeated re-polls of the exact same cached ~10 Hz Limelight frame.
+        if (hasLastTipPacket
+                && rd.tagCount == lastTipPktTags
+                && rd.stalenessMs + 2 >= lastTipPktStaleMs
+                && Double.compare(pitch, lastTipPktPitch) == 0
+                && Double.compare(roll, lastTipPktRoll) == 0
+                && Double.compare(zM, lastTipPktZ) == 0) {
+            lastTipPktStaleMs = rd.stalenessMs;
+            return;
+        }
+        hasLastTipPacket = true;
+        lastTipPktTags = rd.tagCount;
+        lastTipPktStaleMs = rd.stalenessMs;
+        lastTipPktPitch = pitch;
+        lastTipPktRoll = roll;
+        lastTipPktZ = zM;
+
+        long captureNs = nowNs - (long) (Math.max(rd.stalenessMs, 0L) * 1_000_000.0);
+        boolean tiltBad = (TipSanityFilter.MAX_BOT_PITCH_DEG > 0 && pitch > TipSanityFilter.MAX_BOT_PITCH_DEG)
+                || (TipSanityFilter.MAX_BOT_ROLL_DEG > 0 && roll > TipSanityFilter.MAX_BOT_ROLL_DEG);
+        boolean heightBad = TipSanityFilter.CHECK_HEIGHT
+                && (zM < TipSanityFilter.CAM_Z_MIN_M || zM > TipSanityFilter.CAM_Z_MAX_M);
+
+        tipSampleCaptureNs[tipSampleHead] = captureNs;
+        tipSampleTipped[tipSampleHead] = tiltBad || heightBad;
+        tipSampleHead = (tipSampleHead + 1) % TIP_HISTORY_CAP;
     }
 
     public double lastInitHeadingDeg() {

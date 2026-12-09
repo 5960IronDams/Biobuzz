@@ -38,7 +38,7 @@ public class Flywheel extends SubsystemBase {
     /** Active PID setpoint (RPM). Updated by {@link #setTargetRpm(double)} or Panels. */
     public static double TARGET_RPM = 2000;
     /** Coast destination RPM after shooting ends (<= 0 coasts all the way to STOPPED). */
-    public static double IDLE_RPM = 0;
+    public static double IDLE_RPM = 2000;
     /** Encoder ticks per flywheel shaft revolution (goBILDA 5203 motor shaft = 28). */
     public static double TICKS_PER_REV = IronConstants.gobilda5203TicksPerRev(1.0);
 

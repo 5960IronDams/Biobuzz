@@ -34,12 +34,14 @@ public class Transfer extends SubsystemBase {
     Telemetry telemetry = PanelsTelemetry.INSTANCE.getFtcTelemetry();
 
     // ---- Panels tuning ----
-    public static double TRANSFER_RPM = 200.0; // 19.2:1 motor (312 RPM no-load rating; ~240 max loaded)
+    /** Target transfer speed (RPM); higher = faster ball feed (5.2:1 motor = 1150 RPM no-load). */
+    public static double TRANSFER_RPM = 600.0;
     /**
-     * goBILDA 5203 Yellow Jacket geared 19.2:1 = 28 PPR x 19.2 = 537.6
+     * Encoder ticks per output shaft revolution: goBILDA 5203 Yellow Jacket
+     * geared 5.2:1 = 28 PPR x 5.2 = 145.6
      * (computed by {@link IronConstants#gobilda5203TicksPerRev(double)}).
      */
-    public static double TICKS_PER_REV = IronConstants.gobilda5203TicksPerRev(19.2);
+    public static double TICKS_PER_REV = IronConstants.gobilda5203TicksPerRev(5.2);
     public static double kP = 35.0;
     public static double kI = 0.0;
     public static double kD = 0.0;

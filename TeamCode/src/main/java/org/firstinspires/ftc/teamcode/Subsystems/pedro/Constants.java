@@ -103,8 +103,45 @@ public class Constants {
     // ================= Foresight algorithm (from Foresight Tuner) =================
     // Paste the tuner's generated block here once drivetrain+localizer are set.
     public static ForesightConfig foresightConfig =
-            IronConstants.CompBot ?
+            IronConstants.CompBot ? new ForesightConfig(
+                    c -> {
+                        // Forward/backward error correction (power per inch of error).
+                        // Primary applies above 2.5 in; secondary applies within 2.5 in when settling.
+                        // Higher = snappier correction, too high = oscillation/wiggle; lower = softer settling.
+                        Controller primaryTranslationalForward = Controller.proportional(0.50);
+                        Controller secondaryTranslationalForward = Controller.proportional(0.185);
+                        Controller primaryTranslationalLateral = Controller.proportional(0.803894739203935);
+                        Controller secondaryTranslationalLateral = Controller.proportional(0.2970176256728111);
 
+                        c.forwardTranslational.set(Controller.piecewise(secondaryTranslationalForward).put(2.5, primaryTranslationalForward));
+                        c.strafeTranslational.set(Controller.piecewise(secondaryTranslationalLateral).put(2.5, primaryTranslationalLateral));
+
+                        c.coast.set(Controller.proportionalFeedforward(0.01598668252129768));
+                        c.brake.set(Controller.proportionalFeedforward(0.013588680143103028));
+
+                        c.headingFeedback.set(Controller.proportional(2.8612269772714125));
+                        c.headingBrakeCoefficients.set(Vector2D.cartesian(0.05603824817829953, 0.005773510680826587));
+
+                        c.linearBrakeCoefficients.set(Matrix.diag(0.1388638537415729, 0.07112109279285588));
+                        c.quadraticBrakeCoefficients.set(Matrix.diag(4.232505873809394E-4, 0.0016554895716488112));
+
+                        c.maxAchievableForwardVelocity.set(71.26069814339502);
+                        c.maxAchievableStrafeVelocity.set(54.063979460087786);
+                        c.naturalForwardDeceleration.set(42.406732301696714);
+                        c.naturalStrafeDeceleration.set(87.56513795746206);
+
+                        // Smooth approach deceleration & braking authority:
+                        // maxDecelerationScale (0..1): fraction of natural deceleration used to taper speed near endpoints.
+                        // maxBrakingPower (0..1): max reverse power allowed when braking or opposing motion.
+                        // brakeAggression: scales remaining-distance braking threshold (lower = brakes later/closer to end).
+                        c.maxDecelerationScale.set(0.9);
+                        c.maxBrakingPower.set(0.6);
+                        c.brakeAggression.set(0.8);
+                    }
+            )
+
+
+            : //else -> decode test vehicle
                     new ForesightConfig(
                             c -> {
                                 Controller primaryTranslationalForward = Controller.proportional(0.5117098215543424);
@@ -132,32 +169,7 @@ public class Constants {
                                 c.maxDecelerationScale.set(0.9);
                                 c.maxBrakingPower.set(0.6);
                                 c.brakeAggression.set(0.8);
-                            })
-            : //else -> decode test vehicle
-            new ForesightConfig(
-                    c -> {
-                        Controller primaryTranslationalForward = Controller.proportional(0.42338623497967826);
-                        Controller secondaryTranslationalForward = Controller.proportional(0.15642990073643634);
-                        Controller primaryTranslationalLateral = Controller.proportional(1.362189143787176);
-                        Controller secondaryTranslationalLateral = Controller.proportional(0.5032924902650813);
-
-                        c.forwardTranslational.set(Controller.piecewise(secondaryTranslationalForward).put(2.5, primaryTranslationalForward));
-                        c.strafeTranslational.set(Controller.piecewise(secondaryTranslationalLateral).put(2.5, primaryTranslationalLateral));
-
-                        c.coast.set(Controller.proportionalFeedforward(0.01455700584939155));
-                        c.brake.set(Controller.proportionalFeedforward(0.012373454971982816));
-
-                        c.headingFeedback.set(Controller.proportional(8.108301785412653));
-                        c.headingBrakeCoefficients.set(Vector2D.cartesian(0.07007308482493234, 0.0018574119466537302));
-
-                        c.linearBrakeCoefficients.set(Matrix.diag(0.06294062814991255, 0.025328593152028418));
-                        c.quadraticBrakeCoefficients.set(Matrix.diag(0.0022078089850833572, 0.0024082076238926674));
-
-                        c.maxAchievableForwardVelocity.set(47.4621240249149);
-                        c.maxAchievableStrafeVelocity.set(33.1429919978864);
-                        c.naturalForwardDeceleration.set(39.55342023066977);
-                        c.naturalStrafeDeceleration.set(91.86882129587802);
-            });
+                            });
 
     /** Hub orientation for the TwoWheel/ThreeWheel+IMU localizers (if ever used). */
     public static RevHubOrientationOnRobot imuOrientation() {

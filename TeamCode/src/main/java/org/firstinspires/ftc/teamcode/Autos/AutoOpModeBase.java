@@ -3,7 +3,11 @@ package org.firstinspires.ftc.teamcode.Autos;
 import com.pedropathing.api.PoseFactory;
 import com.seattlesolvers.solverslib.command.Command;
 import com.seattlesolvers.solverslib.command.CommandScheduler;
+import com.seattlesolvers.solverslib.command.Commands;
+import com.seattlesolvers.solverslib.command.ConditionalCommand;
 import com.seattlesolvers.solverslib.command.InstantCommand;
+import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
+import com.seattlesolvers.solverslib.command.WaitCommand;
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
@@ -39,6 +43,37 @@ public abstract class AutoOpModeBase extends OpMode {
     /** Returns a fresh auto-shoot command for this auto's command group (null if turret is absent). */
     public Command autoShoot() {
         return robot == null ? null : robot.CommandF.AutoShootAtGoal();
+    }
+
+    /**
+     * Pauses 400 ms to check the visible hive with vision, then runs {@link #autoShoot()}
+     * with the given timeout unless the hive is confirmed tipped (defaults to shooting if
+     * no vision solves arrive during the pause).
+     */
+    public Command autoShootIfNotTipped(long shootTimeoutMs) {
+        return autoShootIfNotTipped(shootTimeoutMs, 400L, true);
+    }
+
+    /**
+     * Pauses {@code checkWaitMs} ms to check the visible hive with vision, then runs
+     * {@link #autoShoot()} with {@code shootTimeoutMs} unless the hive is confirmed tipped.
+     *
+     * @param shootIfNoSolve true = shoot if no vision solves arrive during the pause;
+     *                       false = skip shooting when no vision solves arrive.
+     */
+    public Command autoShootIfNotTipped(long shootTimeoutMs, long checkWaitMs, boolean shootIfNoSolve) {
+        if (robot == null) {
+            return Commands.none();
+        }
+        return new SequentialCommandGroup(
+                new InstantCommand(() -> robot.visionFusion.resetTipCheck()),
+                new WaitCommand(checkWaitMs),
+                new ConditionalCommand(
+                        Commands.none(),
+                        autoShoot().withTimeout(shootTimeoutMs),
+                        () -> robot.visionFusion.isHiveTipped(shootIfNoSolve)
+                )
+        );
     }
 
     /**
