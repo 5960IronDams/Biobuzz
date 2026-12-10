@@ -31,6 +31,8 @@ public final class AutoRegistrar {
             R_Shoot_Under_Park.class,//twisted devils auton.
             R_Shoot_Flower_LShoot.class,
             L_Shoot_Flower_LShoot.class,
+            R_TwoTip.class,
+            L_ThreeTip.class,
     };
 
     @OpModeRegistrar
