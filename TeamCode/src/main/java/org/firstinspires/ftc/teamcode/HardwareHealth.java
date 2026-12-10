@@ -263,6 +263,28 @@ public final class HardwareHealth {
         return !faults.isEmpty();
     }
 
+    /** True when {@code systemName} has an active fault or stale heartbeat (valid after evaluate()). */
+    public boolean hasFault(String systemName) {
+        String prefix = systemName + " ";
+        for (String f : faults) {
+            if (f.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** True when {@code systemName} has an active fault containing {@code text} (valid after evaluate()). */
+    public boolean hasFaultContaining(String systemName, String text) {
+        String prefix = systemName + " ";
+        for (String f : faults) {
+            if (f.startsWith(prefix) && f.contains(text)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static long nowMs() {
         return System.nanoTime() / 1_000_000L;
     }

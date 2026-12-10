@@ -21,6 +21,15 @@ Keep historical change notes, debugging post-mortems, tuning history, and multi-
 
 ---
 
+## 2026-12-09 — Purple Strobe RGB Warning During Auton Init
+- **Files touched:** `HardwareHealth.java`, `Autos/AutoOpModeBase.java`.
+- **Context / Why:**
+  - Added `HardwareHealth.hasFault(systemName)` and `HardwareHealth.hasFaultContaining(systemName, text)` so callers can query active faults after `evaluate()`.
+  - Updated `AutoOpModeBase.init()` and `init_loop()` (via `updateInitWarningLights()` after `robot.flushTelemetry()`) to switch `robot.lights` to `Scene.STROBE` with `Color.PURPLE` whenever `"TURRET"` has `CRT_AMBIGUOUS` or `"LIMELIGHT"` has any active fault (`no data`, `no new frames ... stale`, or `absent at init` on CompBot).
+  - Automatically restores `RgbLights.INIT_SCENE` (`POLICE`) if the warning clears during init (e.g., once Limelight finishes booting and sends fresh frames) or when `start()` is pressed.
+
+---
+
 ## 2026-12-09 — CRT Boot Offset Centering & Ambiguity Warning (`230535`)
 - **Files touched:** `Subsystems/turret/TurretCrt.java`, `Subsystems/turret/TurretPivot.java`.
 - **Capture findings (`panels-capture-20261209-230535.json`, cross-checked with `213700` & `224019` across 230 settled stops):**

@@ -14,6 +14,7 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import org.firstinspires.ftc.teamcode.HardwareHealth;
 import org.firstinspires.ftc.teamcode.IronConstants;
 import org.firstinspires.ftc.teamcode.RobotMain;
+import org.firstinspires.ftc.teamcode.Subsystems.RgbLights;
 import org.firstinspires.ftc.teamcode.WattageLib.lib.ALLIANCE_COLOR;
 import org.firstinspires.ftc.teamcode.WattageLib.lib.PPAssets;
 import org.firstinspires.ftc.teamcode.WattageLib.lib.PPFile;
@@ -34,6 +35,7 @@ public abstract class AutoOpModeBase extends OpMode {
     public ALLIANCE_COLOR SetRobotToThisColor = ALLIANCE_COLOR.ALLIANCE_RED;//this must be set to alliance this auton is made for
     public PPFile pp;//loads and manages our pathFiles we create in the pedro path visualizer. (visualizer.pedropathing.com)
     private long lastDsTelemetryMs = 0L;
+    private boolean initWarningLightsActive = false;
 
     /**
      * Must be overridden to return the autonomous command sequence.
@@ -123,6 +125,7 @@ public abstract class AutoOpModeBase extends OpMode {
         UpdateTelemetry(true);
         RobotMain.DashTelemetry.addData("AutonEndPose", "Unsaved");
         robot.flushTelemetry(); // init() runs once — flush here is correct
+        updateInitWarningLights();
     }
 
     @Override
@@ -135,15 +138,36 @@ public abstract class AutoOpModeBase extends OpMode {
         robot.follower.update();
         UpdateTelemetry(false);
         robot.flushTelemetry();
+        updateInitWarningLights();
     }
 
     @Override
     public void start() {
+        if (initWarningLightsActive && robot != null) {
+            robot.lights.setScene(RgbLights.INIT_SCENE);
+            initWarningLightsActive = false;
+        }
         // Re-solve turret angle at PLAY in case the turret was moved during init.
         if (robot != null && robot.turret != null) {
             robot.turret.rezeroAtStart();
         }
         CommandScheduler.getInstance().schedule(autoRoutine());
+    }
+
+    /** Strobes RGB lights purple during auton init when CRT is ambiguous or Limelight has no data. */
+    private void updateInitWarningLights() {
+        boolean warn = HardwareHealth.get().hasFaultContaining("TURRET", "CRT_AMBIGUOUS")
+                || HardwareHealth.get().hasFault("LIMELIGHT");
+        if (warn && !initWarningLightsActive) {
+            robot.lights.setStrobeColor(RgbLights.Color.PURPLE);
+            robot.lights.setScene(RgbLights.Scene.STROBE);
+            robot.lights.periodic();
+            initWarningLightsActive = true;
+        } else if (!warn && initWarningLightsActive) {
+            robot.lights.setScene(RgbLights.INIT_SCENE);
+            robot.lights.periodic();
+            initWarningLightsActive = false;
+        }
     }
 
     @Override
