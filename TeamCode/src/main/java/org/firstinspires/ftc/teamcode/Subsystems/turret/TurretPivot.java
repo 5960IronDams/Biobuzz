@@ -112,38 +112,19 @@ public class TurretPivot extends SubsystemBase {
     // =========================================================================
 
     /** Proportional gain (power per deg of error). Raising too high causes overshoot or oscillation. */
-    public static double kP = 0.022;
+    public static double kP = 0.042;
     /** Integral gain (power per deg*s of error, active only inside {@link #I_ZONE_DEG}). */
-    public static double kI = 0.01;
+    public static double kI = 0.10;
     /** Derivative damping (power per deg/s of velocity error). Higher values brake faster. */
-    public static double kD = 0.002;
-    /** Static-friction feedforward (power) to overcome drivetrain stiction. */
-    public static double kS = 0.085;
-    /** Error (deg) at which {@link #kS} reaches full strength; tapers linearly to 0 at target. */
-    public static double KS_RAMP_DEG = 2.5;
-    /** Deadband (deg) below which {@link #kS} is turned off to prevent chatter at target. */
-    public static double KS_ENGAGE_DEG = 0.25;
-    /** Maximum speed (deg/s) inside tolerance before {@link #IN_BAND_HOLD} cuts motor power to 0. */
-    public static double SETTLE_VEL_DPS = 15.0;
-    /** When true, cuts power inside {@link #POSITION_TOLERANCE_DEG} when stationary so motor BRAKE holds without buzzing. */
-    public static boolean IN_BAND_HOLD = false;
-
-    /**
-     * Profile-lite approach cap slope (power per deg of error) when {@link #PROFILE_LITE_ENABLED} is true.
-     * Keep higher than {@link #kP} so the cap shapes deceleration without saturating the PID loop.
-     */
-    public static double PROFILE_GAIN_PER_DEG = 0.065;
-    /** Minimum power floor for the profile-lite cap so small final corrections still break friction. */
-    public static double PROFILE_MIN_POWER = 0.120;
-    /** Enables error-scaled power limiting on approach (bypassed when braking). */
-    public static boolean PROFILE_LITE_ENABLED = false;
-
+    public static double kD = 0.0013;
     /** Velocity feedforward (power per deg/s of desired turret rotation) for tracking while chassis spins. */
     public static double kV = 0.0021;
-    /** Max |error| (deg) where integral term {@link #kI} accumulates. */
+    /** Max |error| (deg) where integral term {@link #kI} accumulates to pull out static friction. */
     public static double I_ZONE_DEG = 5.0;
     /** Maximum allowed magnitude of the integral power contribution. */
-    public static double I_MAX = 0.15;
+    public static double I_MAX = 0.25;
+    /** Maximum speed error (deg/s) inside tolerance before {@link #atSetpoint()} reports INPOSITION. */
+    public static double SETTLE_VEL_DPS = 15.0;
 
     // =========================================================================
     // Watchdogs
@@ -928,10 +909,8 @@ public class TurretPivot extends SubsystemBase {
     }
 
     /**
-     * Software PID -> motor power, with the FRC output-stage behaviors:
-     * soft limits (refuse to push outward), edge slow zone, velocity/static
-     * feedforward, the profile-lite approach cap, settled-hold, and the stuck
-     * watchdog.
+     * Software PID + velocity feedforward -> motor power, with soft-limit guards,
+     * edge slow zone, and stuck watchdog.
      */
     private void driveOutput(double dtSec) {
         double out = 0;
@@ -953,21 +932,11 @@ public class TurretPivot extends SubsystemBase {
 
             // Derivative on velocity tracking error (reduces to -kD * velocityDegPerSec when stationary).
             double dTerm = kD * (desiredVelocityDps - velocityDegPerSec);
-            // Velocity feedforward for tracking moving targets (FRC kV analog),
-            // plus static-friction feedforward in the direction of commanded motion.
+            // Velocity feedforward for tracking moving targets (FRC kV analog).
             double ff = kV * desiredVelocityDps;
 
             out = kP * error + iAccum + dTerm + ff;
-            // Engage static-friction feedforward outside KS_ENGAGE_DEG, tapered to 0 at target.
-            double ksEff = KS_RAMP_DEG > 0
-                    ? kS * clamp(Math.abs(error) / KS_RAMP_DEG, 0, 1) : kS;
-            if (Math.abs(error) > KS_ENGAGE_DEG) {
-                double ksSign = Math.signum(out);
-                if (ksSign == 0.0) {
-                    ksSign = Math.signum(error);
-                }
-                out += ksSign * ksEff;
-            }
+
             // Edge slow zone near soft limits.
             double cap = effectiveMaxPower();
             if (EDGE_SLOW_ZONE_DEG > 0) {
@@ -976,21 +945,6 @@ public class TurretPivot extends SubsystemBase {
                 double dist = error > 0 ? toMax : toMin;
                 if (dist < EDGE_SLOW_ZONE_DEG) {
                     cap = Math.min(cap, EDGE_MAX_POWER);
-                }
-            }
-
-            // Profile-lite approach cap (never limits braking output opposing current velocity).
-            if (PROFILE_LITE_ENABLED) {
-                double profCap = Math.abs(error) * PROFILE_GAIN_PER_DEG;
-                if (profCap < PROFILE_MIN_POWER) {
-                    profCap = PROFILE_MIN_POWER;
-                }
-                boolean capIsBraking = velocityDegPerSec != 0.0
-                        && Math.signum(profCap) != 0
-                        && Math.signum(out) != 0
-                        && Math.signum(out) != Math.signum(velocityDegPerSec);
-                if (profCap < cap && !capIsBraking) {
-                    cap = profCap;
                 }
             }
 
@@ -1003,15 +957,6 @@ public class TurretPivot extends SubsystemBase {
             }
 
             out = clamp(out, -cap, cap);
-
-            // Settled-hold: cut power when stationary and settled so motor BRAKE holds without buzzing.
-            // Keep PID + kV feedforward alive when tracking a moving/turning target (desiredVelocityDps != 0).
-            if (IN_BAND_HOLD
-                    && Math.abs(desiredVelocityDps) < 2.0
-                    && Math.abs(error) <= POSITION_TOLERANCE_DEG
-                    && (Math.abs(velocityDegPerSec) <= SETTLE_VEL_DPS || State == SubSystemState.INPOSITION)) {
-                out = 0;
-            }
         }
 
         lastAppliedPower = out;

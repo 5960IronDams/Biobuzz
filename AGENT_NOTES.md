@@ -21,6 +21,19 @@ Keep historical change notes, debugging post-mortems, tuning history, and multi-
 
 ---
 
+## 2026-12-09 — Turret Simple PID + kV Tune & Auto-Shoot Intake (`panels-capture-20261209-195946.json`)
+- **Files touched:** `Subsystems/turret/TurretPivot.java`, `Commands/CommandFactory.java`.
+- **Context / Why:**
+  - **TurretPivot (`panels-capture-20261209-195946.json`, `dt ≈ 39.0 ms`):**
+    - Capture showed `kP = 0.022`, `kI = 0.01`, `kD = 0.002`, `kS = 0.085` (`KS_RAMP_DEG = 2.5`) stalling `0.5°–2.3°` off target for multiple seconds (`t=31.2–32.3s`, `t=68.5–71.0s`, `t=98.2–105.1s`) and braking early on slews (`t=4.96s`, `t=67.80s`, `t=129.65s`).
+    - Root causes: `kD = 0.002` vs `kP = 0.022` (`kD/kP = 0.091 s`) braked ~30° early at 450–540 deg/s, and inside `2.5°` the tapered `kS` faded toward `0`, leaving `P + kS` (`~0.06–0.13`) below the ~0.13–0.16 breakaway friction threshold while `kI = 0.01` took 3–6 s to wind up.
+    - Simplified `TurretPivot.driveOutput()` to a clean PID + `kV` velocity feedforward (removed `kS`, `KS_RAMP_DEG`, `KS_ENGAGE_DEG`, `PROFILE_LITE_*`, and `IN_BAND_HOLD`), with `kP = 0.042`, `kI = 0.10` (`I_ZONE_DEG = 5.0`, `I_MAX = 0.25`), `kD = 0.0013`, `kV = 0.0021`.
+    - Also observed physical bind/stall events around `+93°..+107°` (`t=112.5–115.0s` at `3.56 A`, `t=142.4–143.4s` at `8.75 A`, `pwr = -1.0`, `vel = 0`) — check turret hardware/cable clearance at ~`+100°`.
+  - **CommandFactory (`FireAtGoal` auto-fire intake):**
+    - Replaced `holdManualIntakeOutOfTheWay()` / `restoreManualIntakeWhenFree()` with `runAutoFireIntake()` / `stopAutoFireIntakeIfOwned()` (`intakeStartedByFire`), so whenever `FireAtGoal()` is cleared to feed (`!fireSuppressedByDriver && r.shooterReady && r.gate`), it runs `intake.runIntake()` alongside `transfer.runForward()` without adding `intake` to command requirements (preserving TeleOp `KeyBindings` triggers). Stops `intake` when feeding pauses or ends unless `manualIntakeHeld` is true.
+- **Notes for future sessions:**
+  - Because `TurretPivot` constants are `@Configurable`, verify/reset Panels `TurretPivot` values after deploying if old values (`kP=0.022`, `kD=0.002`, etc.) were saved in Panels storage.
+
 ## 2026-12-09 — TurretPivot, Intake & Transfer PIDF Tune (`panels-capture-20261209-181856.json`)
 - **Files touched:** `Subsystems/turret/TurretPivot.java`, `Subsystems/Intake.java`, `Subsystems/Transfer.java`.
 - **Context / Why:**

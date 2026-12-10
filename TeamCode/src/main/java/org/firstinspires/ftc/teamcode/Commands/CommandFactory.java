@@ -47,7 +47,7 @@ public class CommandFactory {
      */
     public static double[] LUT_DISTANCES_IN = {6, 36, 48, 60, 72, 96};
     /** Target flywheel RPM at each distance in {@link #LUT_DISTANCES_IN}. */
-    public static double[] LUT_RPMS = {1400, 1550, 1650, 1800, 1950, 2000};
+    public static double[] LUT_RPMS = {1400, 1550, 1600, 1725, 1950, 1975};
     /** Target hood launch angle (deg, 0 = vertical up, 90 = horizontal) at each LUT distance. */
     public static double[] LUT_HOOD_DEGS = {19.831, 20.831, 24.831, 38.852, 45.852, 45.852};
     /** Estimated ball time-of-flight (s) at each LUT distance for shoot-on-the-move lead. */
@@ -55,7 +55,7 @@ public class CommandFactory {
 
     // ---- Manual align & shoot mode (Panels -> CommandFactory) ----
     /** Fixed flywheel RPM used by {@link #ManualShootAtGoal()} (turret does not move). */
-    public static double MANUAL_SHOOT_RPM = 2000.0;
+    public static double MANUAL_SHOOT_RPM = 1600.0;
 
     /** Maximum hood angle change rate (deg/s) when tracking LUT changes; <= 0 disables slew limit. */
     public static double LUT_MAX_HOOD_SLEW_DPS = 90.0;
@@ -174,8 +174,8 @@ public class CommandFactory {
     private boolean manualFiring = false;
     private enum ShootLightState { DISABLED, AIMING, READY }
     private ShootLightState lastShootLightState = ShootLightState.DISABLED;
-    /** Set when firing stopped the driver's intake; restored once firing is over. */
-    private boolean intakeStoppedByFire = false;
+    /** True when FireAtGoal started the intake while feeding so it knows to stop it afterward. */
+    private boolean intakeStartedByFire = false;
     /** Driver-interrupt memory: a manual transfer command must not be instantly overridden. */
     private boolean fireSuppressedByDriver = false;
     private double fireSuppressedForS = 0.0;
@@ -341,11 +341,12 @@ public class CommandFactory {
     /**
      * The FIRE half of the shot: opens the gate when shooting starts, keeps it
      * open throughout the shot session, and closes it when shooting stops.
-     * Moment-to-moment readiness pauses stop/start the TRANSFER rather than
-     * slamming the gate shut mid-motion.
+     * Moment-to-moment readiness pauses stop/start the TRANSFER (and auto-fire
+     * intake) rather than slamming the gate shut mid-motion.
      *
-     * <p>Requirements: gate servo + transfer ONLY. The intake is deliberately
-     * not required — see {@link #holdManualIntakeOutOfTheWay()}.
+     * <p>Requirements: gate servo + transfer ONLY. Intake is driven without
+     * claiming it as a requirement so manual intake triggers in TeleOp do not
+     * cancel {@link #AutoShootAtGoal()}.
      */
     public Command FireAtGoal() {
         final Subsystem[] requirements = new Subsystem[]{PosServ, transfer};
@@ -372,26 +373,28 @@ public class CommandFactory {
                     if (manualRev) {
                         openGate();
                         if (transfer != null) transfer.runReverse();
+                        stopAutoFireIntakeIfOwned();
                         setTransferState(FeedState.REVERSING);
                     } else if (manualFwd) {
                         openGate();
-                        holdManualIntakeOutOfTheWay();
                         if (transfer != null) transfer.runForward();
                         setTransferState(FeedState.MANUAL);
                     } else if (!fireSuppressedByDriver && r.shooterReady) {
                         openGate();
                         if (r.gate) {
-                            holdManualIntakeOutOfTheWay();
                             if (transfer != null) transfer.runForward();
+                            runAutoFireIntake();
                             setTransferState(FeedState.FEEDING);
                         } else {
                             if (transfer != null && transferState != FeedState.OFF) transfer.stop();
+                            stopAutoFireIntakeIfOwned();
                             setTransferState(FeedState.OFF);
                         }
                     } else {
                         // Leave the gate open during active auto-shooting; pause transfer only.
                         openGate();
                         if (transfer != null && transferState != FeedState.OFF) transfer.stop();
+                        stopAutoFireIntakeIfOwned();
                         setTransferState(FeedState.OFF);
                     }
                     if (RobotMain.DASHBOARD) {
@@ -402,6 +405,7 @@ public class CommandFactory {
                     firing = false;
                     closeGate();
                     if (transfer != null) transfer.stop();
+                    stopAutoFireIntakeIfOwned();
                     setTransferState(FeedState.OFF);
                     flywheelBandLatched = false;
                     flywheelInToleranceSinceNs = 0L;
@@ -456,13 +460,11 @@ public class CommandFactory {
                         setTransferState(FeedState.REVERSING);
                     } else if (manualFwd) {
                         openGate();
-                        holdManualIntakeOutOfTheWay();
                         if (transfer != null) transfer.runForward();
                         setTransferState(FeedState.MANUAL);
                     } else if (!fireSuppressedByDriver && flywheelReady) {
                         openGate();
                         if (gateOpenNow) {
-                            holdManualIntakeOutOfTheWay();
                             if (transfer != null) transfer.runForward();
                             setTransferState(FeedState.FEEDING);
                         } else {
@@ -516,7 +518,6 @@ public class CommandFactory {
     /** Builds the latched compound (called once, from the constructor). */
     private Command buildAutoShoot() {
         return new ParallelCommandGroup(
-                //intake.runCmd(),//reserves the intake and this causes issues in tele op for some reason.
                 TrackTarget(),
                 FireAtGoal()
         ).setName("AutoShootAtGoal");
@@ -610,7 +611,7 @@ public class CommandFactory {
                     if (hood != null) hood.stow();
                     firing = false;
                     manualFiring = false;
-                    intakeStoppedByFire = false;
+                    stopAutoFireIntakeIfOwned();
                     fireSuppressedByDriver = false; // a deliberate unlock re-arms for next time
                     lastShootLightState = ShootLightState.DISABLED;
                     if (lights != null) lights.setColor(RgbLights.Color.RED);
@@ -1332,8 +1333,6 @@ public class CommandFactory {
      * Called from {@link RobotMain#RobotRunPeriodic()} right after {@code CommandScheduler.run()}.
      */
     public void readinessPeriodic() {
-        restoreManualIntakeWhenFree();
-
         if (isManualShootActive()) {
             if (!firing) {
                 lastManualFlywheelReady = flywheelReadyHyst();
@@ -1435,54 +1434,35 @@ public class CommandFactory {
     // =====================================================================
 
     /**
-     * Stop the driver's intake while the transfer feeds, so the shot is not
-     * fighting a stream of new balls. Fire-and-forget ({@link Intake#stop}),
-     * and the intake subsystem is NOT a requirement of the fire half — the
-     * driver can restart it at any time, and {@link #restoreManualIntakeWhenFree()}
-     * hands it back the moment firing stops.
-     *
-     * <p>Deliberately a plain stop (zero velocity) rather than a brake: the
-     * intake's own next {@code holdCmd} re-asserts its RPM, so nothing is
-     * latched either way.
-     *
-     * <p>Gated on {@code intakeStoppedByFire}: the intake is only "ours to
-     * stop" once. If the driver re-presses the right trigger mid-feed the
-     * restored RPM simply runs again — the fire policy does not fight a held
-     * intake, it only clears the way once per firing episode.
+     * Runs the intake alongside the transfer while auto-shooting is cleared to fire,
+     * without claiming {@code intake} as a command requirement (so TeleOp trigger
+     * bindings cannot cancel {@link #AutoShootAtGoal()}).
      */
-    private void holdManualIntakeOutOfTheWay() {
-        if (intake == null || intakeStoppedByFire) {
+    private void runAutoFireIntake() {
+        if (intake == null) {
             return;
         }
-        // Nothing to get out of the way if it is already stopped.
-        if (Math.abs(intake.getActualRpm()) > INTAKE_RUNNING_RPM) {
-            intake.stop();
-            intakeStoppedByFire = true;
-        }
+        intake.runIntake();
+        intakeStartedByFire = true;
     }
 
     /**
-     * Re-press the intake once firing stops — ONLY if the fire half was the
-     * reason it stopped AND the driver still wants it running. Called from
-     * {@link #readinessPeriodic()} (once per tick, outside the scheduler) so
-     * the hand-back happens even on the loop where the fire half's own
-     * {@code end()} just ran.
+     * Stops the intake when auto-fire pauses or ends, unless the driver is currently
+     * holding the manual intake trigger.
      */
-    private void restoreManualIntakeWhenFree() {
-        if (!intakeStoppedByFire || firing) {
-            return; // still feeding (or nothing to restore)
+    private void stopAutoFireIntakeIfOwned() {
+        if (!intakeStartedByFire) {
+            return;
         }
-        if (intake != null && restoreIntakeRpmOnRelease && manualIntakeHeld) {
-            intake.runIntake();
+        if (intake != null && !manualIntakeHeld) {
+            intake.stop();
         }
-        intakeStoppedByFire = false;
+        intakeStartedByFire = false;
     }
 
     /**
-     * The driver's right-body intake intent, reported by {@code KeyBindings}
-     * every loop ({@link #setManualIntakeHeld(boolean)}). The intake itself
-     * cannot reveal it: once the fire half stops the roller, "is it spinning"
-     * reads exactly like "the driver let go of the trigger".
+     * The driver's right-trigger intake intent, reported by {@code KeyBindings}
+     * every loop ({@link #setManualIntakeHeld(boolean)}).
      */
     private boolean manualIntakeHeld = false;
 
@@ -1514,16 +1494,6 @@ public class CommandFactory {
     public boolean isManualTransferReverseHeld() {
         return manualTransferReverseHeld;
     }
-
-    /** An intake spinning above this (RPM) is considered "running". */
-    public static double INTAKE_RUNNING_RPM = 50.0;
-
-    /**
-     * When true (default) the intake resumes at its configured RPM as soon as
-     * the auto-fire stops. Set false if the driver would rather the intake
-     * stay stopped until the right trigger is pressed again.
-     */
-    public static boolean restoreIntakeRpmOnRelease = true;
 
     /**
      * Two-threshold (Schmitt-trigger) latch: turns ON when the value drops to

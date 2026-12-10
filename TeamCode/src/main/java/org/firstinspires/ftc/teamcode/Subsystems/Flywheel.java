@@ -58,7 +58,7 @@ public class Flywheel extends SubsystemBase {
      * Low-pass filter time constant (seconds) for {@link #getSmoothedRpm()}.
      * Smooths out 42.9-RPM single-tick encoder steps; larger = smoother, 0 = raw.
      */
-    public static double RPM_SMOOTH_TAU_S = 0.06;
+    public static double RPM_SMOOTH_TAU_S = 0.00;
 
     private enum Mode {
         STOPPED,
