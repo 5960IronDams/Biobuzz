@@ -24,7 +24,7 @@ import org.firstinspires.ftc.teamcode.WattageLib.lib.PanelsGamepadDebug;
  *   <li>Left Trigger (toggle): auto-aim turret + LUT flywheel + auto-fire when ready.</li>
  *   <li>Left Bumper: stop shooting / panic reset.</li>
  *   <li>Dpad Left/Right: manual turret jog (when auto-aim is off).</li>
- *   <li>Right Trigger (hold): intake forward (also runs transfer forward when not shooting and shoot gate is closed); A (hold): intake reverse.</li>
+ *   <li>Right Trigger (hold): intake forward (also runs transfer forward when the shoot gate is closed, whether auto-shoot is off or waiting); A (hold): intake reverse.</li>
  *   <li>Right Bumper (hold): transfer forward (when not shooting); B (hold): transfer reverse.</li>
  *   <li>Y: toggle gate servo; X + Dpad Left/Right: nudge gate servo.</li>
  *   <li>Dpad Down: lower ramp.</li>
@@ -156,7 +156,8 @@ public class KeyBindings {
     /** Updates manual driver intent, relocalize, operator PIDF nudges, and drive powers each loop. */
     public void update() {
         robot.CommandF.setManualIntakeHeld(robot.intake != null
-                && DriveController.rightTrigger(INTAKE_TRIGGER_THRESHOLD).get());
+                && DriveController.rightTrigger(INTAKE_TRIGGER_THRESHOLD).get()
+                && !DriveController.a().get());
         robot.CommandF.setManualTransferForwardHeld(robot.transfer != null
                 && DriveController.rightBumper().get());
         robot.CommandF.setManualTransferReverseHeld(robot.transfer != null

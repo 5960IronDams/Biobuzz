@@ -198,6 +198,8 @@ public class TurretPivot extends SubsystemBase {
      * brakes the turret until agreement returns.
      */
     private boolean faultPositionDiverged = false;
+    /** True when the boot CRT solve failed or had thin margin against a neighbor candidate. */
+    private boolean faultCrtAmbiguous = false;
 
     private double stuckTimer = 0;
     private double lastAppliedPower = 0;
@@ -308,6 +310,7 @@ public class TurretPivot extends SubsystemBase {
         crtBootUsed = false;
         crtSolveDiff = Double.NaN;
         crtSolveCandidates = 0;
+        faultCrtAmbiguous = false;
 
         // Boot stability check: a handful of reads must agree — the cheapest
         // possible "the absolute path is healthy" proof.
@@ -339,11 +342,21 @@ public class TurretPivot extends SubsystemBase {
                 bootAssumedForward = false;
                 absBootUsed = true;
                 crtBootUsed = true;
-                Log.i("IronLog", "TurretPivot CRT boot solve: turret "
-                        + String.format(Locale.US, "%+.2f", bootDeg)
-                        + " deg (match diff " + String.format(Locale.US, "%.4f", crtSolveDiff)
-                        + " enc-revs over " + crtSolveCandidates + " candidates)");
+                faultCrtAmbiguous = solve.ambiguous;
+                if (faultCrtAmbiguous) {
+                    Log.w("IronLog", "TurretPivot CRT boot solve AMBIGUOUS: turret "
+                            + String.format(Locale.US, "%+.2f", bootDeg)
+                            + " deg (best diff " + String.format(Locale.US, "%.4f", crtSolveDiff)
+                            + ", runner-up " + String.format(Locale.US, "%.4f", solve.secondBestDiffEncRevs)
+                            + " enc-revs) — verify forward before START");
+                } else {
+                    Log.i("IronLog", "TurretPivot CRT boot solve: turret "
+                            + String.format(Locale.US, "%+.2f", bootDeg)
+                            + " deg (match diff " + String.format(Locale.US, "%.4f", crtSolveDiff)
+                            + " enc-revs over " + crtSolveCandidates + " candidates)");
+                }
             } else {
+                faultCrtAmbiguous = true;
                 Log.e("IronLog", "TurretPivot CRT boot solve FAILED (best diff "
                         + String.format(Locale.US, "%.4f", Double.isNaN(crtSolveDiff) ? -1 : crtSolveDiff)
                         + " enc-revs, tol " + TurretCrt.CRT_MATCH_TOL_ENC_REVS + ", "
@@ -373,6 +386,8 @@ public class TurretPivot extends SubsystemBase {
         desiredVelocityDps = 0;
         setpointActive = false;
         State = SubSystemState.IDLE;
+        String initFaults = faultString();
+        HardwareHealth.get().report("TURRET", initFaults.equals("none") ? null : initFaults);
     }
 
     /**
@@ -411,6 +426,7 @@ public class TurretPivot extends SubsystemBase {
         setpointActive = false;
         State = SubSystemState.IDLE;
         faultOutOfScope = false;
+        faultCrtAmbiguous = false;
         bootAssumedForward = true;
         Log.i("IronLog", "TurretPivot re-zeroed at current position (assumed forward)");
         // Calibration helper: whatever the two encoders read right now IS the
@@ -872,8 +888,8 @@ public class TurretPivot extends SubsystemBase {
                     Double.isNaN(ageB) ? "n/a" : String.format(Locale.US, "%.0f", ageB * 1000.0));
         }
         telemetry.addData("Turret CRT boot", crtBootUsed
-                ? String.format(Locale.US, "SOLVED (diff %.4f enc-revs, %d candidates)",
-                crtSolveDiff, crtSolveCandidates)
+                ? String.format(Locale.US, "SOLVED%s (diff %.4f enc-revs, %d candidates)",
+                faultCrtAmbiguous ? " AMBIGUOUS" : "", crtSolveDiff, crtSolveCandidates)
                 : (TurretCrt.CRT_ZERO_CALIBRATED
                         ? "not used (solve failed or unavailable — assumed forward)"
                         : "NOT CALIBRATED (park turret forward, set TurretCrt.CRT_ZERO_OFFSET_A/B_REV)"));
@@ -1039,6 +1055,7 @@ public class TurretPivot extends SubsystemBase {
         if (tracker.isMotorEncFaulted()) sb.append("MOTOR_ENC ");
         if (tracker.isAbsStreamLost()) sb.append("ABS_STREAM_LOST ");
         if (faultPositionDiverged) sb.append("POSITION_DIVERGED ");
+        if (faultCrtAmbiguous) sb.append("CRT_AMBIGUOUS ");
         if (sb.length() == 0) return "none";
         return sb.toString();
     }

@@ -37,21 +37,36 @@ public final class TurretCrt {
      * <p>RAW magnet-frame values, subtracted from the readings BEFORE the
      * direction flips are applied — so flipping a reversal flag (e.g. after
      * seeing the dashboard rotate the wrong way) only mirrors the direction
-     * and NEVER invalidates the calibration.
+     * and NEVER invalidates the calibration. When calibrating at 0 deg, average
+     * readings approached from both CW and CCW so the zero sits centered in
+     * gear backlash.
      */
-    public static double CRT_ZERO_OFFSET_A_REV = 1011.0 / 1024.0;  // "Turret CRT A raw us" (31T pinion) at 0 deg forward
-    public static double CRT_ZERO_OFFSET_B_REV = 76.0 / 1024.0;  // "Turret abs raw us" (32T pinion) at 0 deg forward
+    public static double CRT_ZERO_OFFSET_A_REV = 1002.0 / 1024.0;  // "Turret CRT A raw us" (31T pinion) at 0 deg forward
+    public static double CRT_ZERO_OFFSET_B_REV = 76.0 / 1024.0;    // "Turret abs raw us" (32T pinion) at 0 deg forward
     /** True once both CRT zero offsets have been calibrated at the bench. */
     public static boolean CRT_ZERO_CALIBRATED = true;
 
     /**
      * CRT match tolerance in ENCODER revolutions: a candidate turret angle is
      * accepted when the measured partner reading is within this many encoder
-     * revolutions of its prediction. Widen until the solve never comes up
-     * empty at boot, but keep it below half the candidate spacing
-     * (1/(2*32) = 0.0156 enc-revs on B) or two candidates can both "match".
+     * revolutions of its prediction. Note that half the candidate spacing on A
+     * is 1/(2*31) = 0.0161 enc-revs; values larger than 0.0161 still produce a
+     * best guess when backlash pushes error near a boundary, paired with the
+     * ambiguity warning thresholds below.
      */
     public static double CRT_MATCH_TOL_ENC_REVS = 0.03;
+
+    /**
+     * Maximum winning-candidate match diff (enc-revs) before flagging the boot
+     * solve as ambiguous on HardwareHealth (half candidate spacing is 0.0161).
+     */
+    public static double CRT_AMBIGUOUS_DIFF_ENC_REVS = 0.011;
+
+    /**
+     * Minimum margin (enc-revs) between the second-best and winning candidate
+     * before flagging the boot solve as ambiguous on HardwareHealth.
+     */
+    public static double CRT_AMBIGUOUS_MARGIN_ENC_REVS = 0.008;
 
     /** Documentation constant: the soft-limit travel window plus a small overshoot margin (turns). */
     public static double CRT_TRAVEL_MARGIN_TURNS = 0.25;
@@ -137,22 +152,29 @@ public final class TurretCrt {
     // The boot solve
     // =========================================================================
 
-    /** Result of {@link #solve}: always returned, check {@link #solved}. */
+    /** Result of {@link #solve}: always returned, check {@link #solved} and {@link #ambiguous}. */
     public static final class SolveResult {
         /** Solved turret angle in TURNS (not degrees, not wrapped) — NaN when unsolved. */
         public final double turretTurns;
         /** Match diff (encoder-A revs, ±0.5-centered) of the winning candidate; NaN when unsolved. */
         public final double matchDiffEncRevs;
+        /** Match diff of the runner-up candidate (encoder-A revs); NaN if fewer than 2 candidates. */
+        public final double secondBestDiffEncRevs;
         /** How many turret-turn candidates were considered (telemetry/debug). */
         public final int candidates;
         /** True when a candidate matched within tolerance. */
         public final boolean solved;
+        /** True when the solve failed or was close enough to the neighbor boundary to warn the driver. */
+        public final boolean ambiguous;
 
-        SolveResult(double turretTurns, double matchDiffEncRevs, int candidates, boolean solved) {
+        SolveResult(double turretTurns, double matchDiffEncRevs, double secondBestDiffEncRevs,
+                    int candidates, boolean solved, boolean ambiguous) {
             this.turretTurns = turretTurns;
             this.matchDiffEncRevs = matchDiffEncRevs;
+            this.secondBestDiffEncRevs = secondBestDiffEncRevs;
             this.candidates = candidates;
             this.solved = solved;
+            this.ambiguous = ambiguous;
         }
     }
 
@@ -197,6 +219,7 @@ public final class TurretCrt {
 
         double bestT = Double.NaN;
         double bestDiff = Double.POSITIVE_INFINITY;
+        double secondBestDiff = Double.POSITIVE_INFINITY;
         for (int k = kStart; k <= kEnd; k++) {
             double t = (b + k) / revsPerTurretB;
             if (t < minTurns || t > maxTurns) {
@@ -205,13 +228,22 @@ public final class TurretCrt {
             double aPred = mod1(rA * t);
             double diff = Math.abs(fracDiff(a, aPred));
             if (diff < bestDiff) {
+                secondBestDiff = bestDiff;
                 bestDiff = diff;
                 bestT = t;
+            } else if (diff < secondBestDiff) {
+                secondBestDiff = diff;
             }
         }
         boolean solved = !Double.isNaN(bestT) && bestDiff <= CRT_MATCH_TOL_ENC_REVS;
+        boolean hasSecond = Double.isFinite(secondBestDiff);
+        boolean ambiguous = !solved
+                || bestDiff > CRT_AMBIGUOUS_DIFF_ENC_REVS
+                || (hasSecond && (secondBestDiff - bestDiff) < CRT_AMBIGUOUS_MARGIN_ENC_REVS);
         return new SolveResult(solved ? bestT : Double.NaN,
-                Double.isNaN(bestT) ? Double.NaN : bestDiff, candidateCount, solved);
+                Double.isNaN(bestT) ? Double.NaN : bestDiff,
+                hasSecond ? secondBestDiff : Double.NaN,
+                candidateCount, solved, ambiguous);
     }
 
     /** Encoder-A revolutions per ONE turret revolution (176/31 ≈ 5.677). */

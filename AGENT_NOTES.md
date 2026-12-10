@@ -21,6 +21,38 @@ Keep historical change notes, debugging post-mortems, tuning history, and multi-
 
 ---
 
+## 2026-12-09 — CRT Boot Offset Centering & Ambiguity Warning (`230535`)
+- **Files touched:** `Subsystems/turret/TurretCrt.java`, `Subsystems/turret/TurretPivot.java`.
+- **Capture findings (`panels-capture-20261209-230535.json`, cross-checked with `213700` & `224019` across 230 settled stops):**
+  - `230535` booted at true turret `+6.20°` (`b = 76 us`, `a = 1007 us` vs tracked `+6.20°` -> implied `0°` offset A `= 991.1 us`), but `TurretCrt` solved `+71.65°` (`k = 1`, `+65.45°` = 1 B-pinion revolution off).
+  - With 31T (A) and 32T (B) on the 176T ring, adjacent candidates differ on A by `1/31 = 0.03226 enc-revs` (`33.03 us`), so half-spacing before jumping to `k ± 1` is `±0.01613 enc-revs` (`±16.51 us` ≈ `±1.02°` of turret play).
+  - Combined pinion/ring play (`a_us` vs `b_us`) spans `985.0..1019.0 us` (`34 us` peak-to-peak, centered at `~1002 us`). Old `CRT_ZERO_OFFSET_A_REV = 1011.0 / 1024.0` sat `+9 us` high (one-sided backlash bias), causing `88/230` (`38.3%`) of stops to fail—including `230535` (`991.1 us` was `18.9 us` / `0.0184 enc-revs` from `1011`, losing to `k=1` at `0.0138`).
+  - Centering `CRT_ZERO_OFFSET_A_REV` at `1002.0 / 1024.0` cuts wrong-candidate stops from `38.3%` down to `1.7%` (`4/230`, worst `17.0 us`) and solves `230535` to `+6.20°`.
+- **Code changes:**
+  - Centered `TurretCrt.CRT_ZERO_OFFSET_A_REV = 1002.0 / 1024.0` (kept `CRT_ZERO_OFFSET_B_REV = 76.0 / 1024.0`) and documented averaging CW and CCW approaches during bench zeroing.
+  - Added `@Configurable` ambiguity thresholds `CRT_AMBIGUOUS_DIFF_ENC_REVS = 0.011` and `CRT_AMBIGUOUS_MARGIN_ENC_REVS = 0.008`, plus `secondBestDiffEncRevs` and `ambiguous` on `TurretCrt.SolveResult`.
+  - Updated `TurretPivot.bootZero()` to set `faultCrtAmbiguous`, format `"SOLVED AMBIGUOUS ..."` on `Turret CRT boot`, report `CRT_AMBIGUOUS` in `faultString()`, and immediately push `HardwareHealth.get().report("TURRET", ...)` at the end of `bootZero()` so the DS shows the warning during `init_loop()` before Start (`reZeroAtForward()` clears it).
+- **Notes for future sessions:**
+  - Because `TurretCrt` is `@Configurable`, update/reset Panels stored `TurretCrt.CRT_ZERO_OFFSET_A_REV` (`1002/1024 ≈ 0.9785`) if Panels overrides class defaults.
+  - Physical backlash/eccentricity across the 31T/32T pinions spans the full `34 us` (`±17 us` vs `±16.51 us` half-spacing); if `CRT_AMBIGUOUS` fires on the DS during Init, re-init slightly moved or run `reZeroAtForward` until gear mesh/backlash is tightened.
+
+---
+
+## 2026-12-09 — Capture Analysis (`224019`) & Close Gate While Auto-Shoot Waits
+- **Files touched:** `Commands/CommandFactory.java`, `TeleOp/KeyBindings.java`.
+- **Capture findings (`panels-capture-20261209-224019.json`, 68.0 s / 1,346 entries, `Flywheel PIDF: kF=30.50 kP=500.0`):**
+  - **Flywheel & Transfer:** During `FEEDING` (`n=368`), flywheel error tightened to `-19.1 RPM` median (`std=24.2 RPM`, worst dip `-85.9 RPM`, zero `-100 RPM` unlatches during steady bursts). Transfer held `494.5 RPM` median vs `500` target.
+  - **SOTM readiness by speed (`n=924` `FireAtGoal` frames):** `0–2 in/s`: `73.5%` (`278/378`), `2–10 in/s`: `59.9%` (`82/137`, up from `19.7%` in `213700`), `10–20 in/s`: `13.3%` (`16/120`), `20–40 in/s`: `1.8%` (`4/224`), `40+ in/s`: `0.0%` (`0/65`).
+  - **Remaining SOTM blocker (`2–20 in/s` translating `|yaw| < 25 dps` reached `52.7%` ready; `|yaw| >= 25 dps` dropped to `2.7%`):** `TURRET POS` (`TurretPivot.atSetpoint()`, requiring `3.5°` + `15 dps` vel match + `45 ms` dwell) blocked `410` frames total; `122` (`29.8%`) of those had all 7 other checks (`flywheel`, `aim`, `gate`, `translation`, `rotation`, `clear`, `hood`) `OK`, and `63.6%` (`91/143`) of `2–20 in/s` `TURRET POS` blocks already had `ok:aim == OK`.
+- **Code change (`FireAtGoal` gate & loading):**
+  - Changed `FireAtGoal()` `initialize()` and `!r.shooterReady` (`else`) branch to call `closeGate()` (`PosServ.goA()`) instead of leaving the gate open while waiting.
+  - While `!r.shooterReady` (or `fireSuppressedByDriver`), if the driver holds intake (`manualIntakeHeld`, updated in `KeyBindings.update()` with `RT && !A`) and the gate is closed and settled (`PosServ.isClosed() && PosServ.isAtPosition()`), `FireAtGoal()` runs `transfer.runForward()` (`FeedState.LOADING`) so the intake loads the hopper against the closed gate.
+  - Once `r.shooterReady` passes, `FireAtGoal()` calls `openGate()`, pauses transfer briefly (~`0.13 s` at `SLEW=1.5`) until `r.gate` (`PosServ.isOpen()`) is true, and then feeds (`FeedState.FEEDING`).
+- **Notes for future sessions:**
+  - Verify on-bot that brief `1–2` loop readiness dips during firing do not pinch balls when `closeGate()` triggers (most `WAIT` intervals in `224019` were `0.30–5.26 s`, with only 3 dips of `0.05–0.10 s`). If pinch/delay occurs on micro-dips, add a small `~0.15 s` close-delay debounce before closing the gate.
+
+---
+
 ## 2026-12-09 — Capture Analysis (`213700`) Follow-ups: Loop Order, Flywheel PIDF & Auton Vision/Foresight
 - **Files touched:** `Commands/CommandFactory.java`, `Subsystems/Flywheel.java`.
 - **Auton Foresight vs. Vision finding (`213700.json`, `R_ShootPark` at `t=4.90..21.94s`):**

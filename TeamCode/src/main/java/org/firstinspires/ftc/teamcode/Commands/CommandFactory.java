@@ -51,7 +51,7 @@ public class CommandFactory {
      */
     public static double[] LUT_DISTANCES_IN = {6, 36, 48, 60, 72, 96};
     /** Target flywheel RPM at each distance in {@link #LUT_DISTANCES_IN}. */
-    public static double[] LUT_RPMS = {1400, 1550, 1600, 1725, 1950, 1975};
+    public static double[] LUT_RPMS = {1400, 1500, 1550, 1675, 1900, 1925};
     /** Target hood launch angle (deg, 0 = vertical up, 90 = horizontal) at each LUT distance. */
     public static double[] LUT_HOOD_DEGS = {19.831, 20.831, 24.831, 38.852, 45.852, 45.852};
     /** Estimated ball time-of-flight (s) at each LUT distance for shoot-on-the-move lead. */
@@ -166,7 +166,7 @@ public class CommandFactory {
     private FeedState transferState = FeedState.OFF;
 
     /** Intended transfer state, so stop()/runForward() are only written on a change. */
-    private enum FeedState { OFF, FEEDING, REVERSING, MANUAL }
+    private enum FeedState { OFF, FEEDING, LOADING, REVERSING, MANUAL }
 
     private void setTransferState(FeedState s) {
         transferState = s;
@@ -343,10 +343,10 @@ public class CommandFactory {
     }
 
     /**
-     * The FIRE half of the shot: opens the gate when shooting starts, keeps it
-     * open throughout the shot session, and closes it when shooting stops.
-     * Moment-to-moment readiness pauses stop/start the TRANSFER (and auto-fire
-     * intake) rather than slamming the gate shut mid-motion.
+     * The FIRE half of the shot: keeps the gate closed while waiting for shooter
+     * readiness (allowing manual intake to load the transfer up to the closed gate),
+     * opens the gate once shooter readiness passes, and feeds once the gate is open.
+     * Closes the gate when shooting stops.
      *
      * <p>Requirements: gate servo + transfer ONLY. Intake is driven without
      * claiming it as a requirement so manual intake triggers in TeleOp do not
@@ -364,7 +364,7 @@ public class CommandFactory {
                     flywheelBandLatched = false;
                     flywheelInToleranceSinceNs = 0L;
                     transferState = FeedState.OFF;
-                    openGate();
+                    closeGate();
                 },
                 () -> {
                     // Evaluate once on this tick using up-to-date subsystem and TrackTarget states.
@@ -373,6 +373,10 @@ public class CommandFactory {
                     boolean manualFwd = manualTransferForwardHeld;
                     boolean manualRev = manualTransferReverseHeld;
                     boolean autoReady = !fireSuppressedByDriver && r.all;
+                    boolean loadingWhileWaiting = manualIntakeHeld
+                            && PosServ != null
+                            && PosServ.isClosed()
+                            && PosServ.isAtPosition();
 
                     if (manualRev) {
                         openGate();
@@ -395,11 +399,16 @@ public class CommandFactory {
                             setTransferState(FeedState.OFF);
                         }
                     } else {
-                        // Leave the gate open during active auto-shooting; pause transfer only.
-                        openGate();
-                        if (transfer != null && transferState != FeedState.OFF) transfer.stop();
+                        // Keep the gate closed while not ready so manual intake can load against it.
+                        closeGate();
                         stopAutoFireIntakeIfOwned();
-                        setTransferState(FeedState.OFF);
+                        if (loadingWhileWaiting) {
+                            if (transfer != null) transfer.runForward();
+                            setTransferState(FeedState.LOADING);
+                        } else {
+                            if (transfer != null && transferState != FeedState.OFF) transfer.stop();
+                            setTransferState(FeedState.OFF);
+                        }
                     }
                     if (RobotMain.DASHBOARD) {
                         reportReadinessDetails(r, autoReady, manualFwd, manualRev);
