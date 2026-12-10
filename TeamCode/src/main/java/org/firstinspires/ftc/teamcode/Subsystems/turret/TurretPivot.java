@@ -112,15 +112,15 @@ public class TurretPivot extends SubsystemBase {
     // =========================================================================
 
     /** Proportional gain (power per deg of error). Raising too high causes overshoot or oscillation. */
-    public static double kP = 0.030;
+    public static double kP = 0.022;
     /** Integral gain (power per deg*s of error, active only inside {@link #I_ZONE_DEG}). */
-    public static double kI = 0.000;
-    /** Derivative damping (power per deg/s of measured velocity). Higher values brake faster. */
-    public static double kD = 0.0015;
+    public static double kI = 0.01;
+    /** Derivative damping (power per deg/s of velocity error). Higher values brake faster. */
+    public static double kD = 0.002;
     /** Static-friction feedforward (power) to overcome drivetrain stiction. */
-    public static double kS = 0.060;
+    public static double kS = 0.085;
     /** Error (deg) at which {@link #kS} reaches full strength; tapers linearly to 0 at target. */
-    public static double KS_RAMP_DEG = 4.0;
+    public static double KS_RAMP_DEG = 2.5;
     /** Deadband (deg) below which {@link #kS} is turned off to prevent chatter at target. */
     public static double KS_ENGAGE_DEG = 0.25;
     /** Maximum speed (deg/s) inside tolerance before {@link #IN_BAND_HOLD} cuts motor power to 0. */
@@ -139,7 +139,7 @@ public class TurretPivot extends SubsystemBase {
     public static boolean PROFILE_LITE_ENABLED = false;
 
     /** Velocity feedforward (power per deg/s of desired turret rotation) for tracking while chassis spins. */
-    public static double kV = 0.0020;
+    public static double kV = 0.0021;
     /** Max |error| (deg) where integral term {@link #kI} accumulates. */
     public static double I_ZONE_DEG = 5.0;
     /** Maximum allowed magnitude of the integral power contribution. */
@@ -940,16 +940,19 @@ public class TurretPivot extends SubsystemBase {
             double error = setPointPosition - currentPosition; // plain error, FRC/TalonFX semantics
             double velocityDegPerSec = tracker.velocityDegPerSec();
 
-            // Integral, zone-limited + clamped (anti-windup).
+            // Integral, zone-limited + zero-crossing reset + clamped (anti-windup).
             if (Math.abs(error) <= I_ZONE_DEG) {
+                if (iAccum * error < 0.0) {
+                    iAccum = 0.0;
+                }
                 iAccum += error * dtSec * kI;
             } else {
-                iAccum = 0;
+                iAccum = 0.0;
             }
             iAccum = clamp(iAccum, -I_MAX, I_MAX);
 
-            // Derivative on measurement (d_err via velocity), FRC kD analog.
-            double dTerm = -kD * velocityDegPerSec;
+            // Derivative on velocity tracking error (reduces to -kD * velocityDegPerSec when stationary).
+            double dTerm = kD * (desiredVelocityDps - velocityDegPerSec);
             // Velocity feedforward for tracking moving targets (FRC kV analog),
             // plus static-friction feedforward in the direction of commanded motion.
             double ff = kV * desiredVelocityDps;

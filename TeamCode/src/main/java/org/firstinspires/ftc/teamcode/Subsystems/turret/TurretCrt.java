@@ -39,8 +39,8 @@ public final class TurretCrt {
      * seeing the dashboard rotate the wrong way) only mirrors the direction
      * and NEVER invalidates the calibration.
      */
-    public static double CRT_ZERO_OFFSET_A_REV = 169.0 / 1024.0;  // "Turret CRT A raw us" (31T pinion) at 0 deg forward
-    public static double CRT_ZERO_OFFSET_B_REV = 571.0 / 1024.0;  // "Turret abs raw us" (32T pinion) at 0 deg forward
+    public static double CRT_ZERO_OFFSET_A_REV = 1026.0 / 1024.0;  // "Turret CRT A raw us" (31T pinion) at 0 deg forward
+    public static double CRT_ZERO_OFFSET_B_REV = 96.0 / 1024.0;  // "Turret abs raw us" (32T pinion) at 0 deg forward
     /** True once both CRT zero offsets have been calibrated at the bench. */
     public static boolean CRT_ZERO_CALIBRATED = true;
 

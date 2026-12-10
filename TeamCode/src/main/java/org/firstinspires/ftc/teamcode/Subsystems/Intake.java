@@ -39,10 +39,11 @@ public class Intake extends SubsystemBase {
      * driving an 80T -> 60T gear stage = 28 PPR x 13.7 x (60 / 80) = 287.7.
      */
     public static double TICKS_PER_REV = IronConstants.gobilda5203TicksPerRev(13.7 * 60.0 / 80.0);
-    public static double kP = 20;
-    public static double kI = 0;
-    public static double kD = 0;
-    public static double kF = 13;
+    /** Velocity PIDF gains for REV Hub RUN_USING_ENCODER control (ticks/sec). */
+    public static double kP = 35.0;
+    public static double kI = 2.5;
+    public static double kD = 0.0;
+    public static double kF = 12.2;
     public static boolean MOTOR_REVERSED = false;
 
     private final DcMotorEx motor;

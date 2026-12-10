@@ -47,7 +47,7 @@ public class CommandFactory {
      */
     public static double[] LUT_DISTANCES_IN = {6, 36, 48, 60, 72, 96};
     /** Target flywheel RPM at each distance in {@link #LUT_DISTANCES_IN}. */
-    public static double[] LUT_RPMS = {1400, 1700, 1750, 1850, 1950, 2000};
+    public static double[] LUT_RPMS = {1400, 1550, 1650, 1800, 1950, 2000};
     /** Target hood launch angle (deg, 0 = vertical up, 90 = horizontal) at each LUT distance. */
     public static double[] LUT_HOOD_DEGS = {19.831, 20.831, 24.831, 38.852, 45.852, 45.852};
     /** Estimated ball time-of-flight (s) at each LUT distance for shoot-on-the-move lead. */

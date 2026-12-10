@@ -21,6 +21,23 @@ Keep historical change notes, debugging post-mortems, tuning history, and multi-
 
 ---
 
+## 2026-12-09 — TurretPivot, Intake & Transfer PIDF Tune (`panels-capture-20261209-181856.json`)
+- **Files touched:** `Subsystems/turret/TurretPivot.java`, `Subsystems/Intake.java`, `Subsystems/Transfer.java`.
+- **Context / Why:**
+  - **TurretPivot (`dt ≈ 38.5 ms`):**
+    - Fast chassis turns (`|yaw| > 40 dps`) showed `+7.0°` mean / `+18.6°` max tracking lag (`t=16.7–17.4s`, `t=25.4–26.4s`) because `dTerm = -kD * velocityDegPerSec` subtracted `-0.0015 * vel` directly out of `ff = kV * desiredVelocityDps` (`+0.0020 * vel`), leaving only `0.0005 * vel` net feedforward against a measured plant requirement of `pwr ≈ 0.12 + 0.0020 * vel`. Changed `dTerm` to `kD * (desiredVelocityDps - velocityDegPerSec)` and tuned `kV` (`0.0020 -> 0.0021`), `kP` (`0.030 -> 0.035`), and `kD` (`0.0015 -> 0.0018`).
+    - Stationary holding stalled (`vel = 0`) at `1.1°–3.1°` error (`Seg 3` stuck at `-2.4°` for 2+ s) because turret stiction held up to `|pwr| = 0.12–0.14` while `kS = 0.060` ramped over `4.0°` with `kI = 0`. Raised `kS` (`0.060 -> 0.085`), tightened `KS_RAMP_DEG` (`4.0 -> 2.5`), and enabled `kI = 0.030` (with zero-crossing reset inside `I_ZONE_DEG`).
+    - Note: `anchorAtRest()` also produced occasional `2–4°` single-frame position jumps (`Seg 1–4`, matching the port-7 32T encoder backlash noted earlier).
+  - **Intake (`450 RPM` / `2157.8 tps`):**
+    - Unloaded segments overshot to `563 RPM` and cruised `+5 to +22 RPM` above target (`est_kF ≈ 11.2–12.4`, proving `kF = 13.0` was too high), while loaded/match-voltage segments drooped `-20 to -28 RPM` (`423–430 RPM`) with `kP = 20, kI = 0`. Tuned to `kP = 35.0`, `kI = 2.5`, `kD = 0.0`, `kF = 12.2`.
+  - **Transfer (`600 RPM` / `1456.0 tps`):**
+    - Open-gate feeding segments (`TrSeg 2, 12, 16`) drooped `-56 to -75 RPM` (`525–544 RPM`, unsaturated) because conveyor drag on the 5.2:1 motor needs `kF ≈ 17.5` (back-EMF `11.7` + friction offset) rather than `12.5`, while startup spiked to `692–733 RPM`. Tuned to `kP = 30.0`, `kI = 3.0`, `kD = 0.0`, `kF = 17.5`.
+    - Closed-gate segments (`TrSeg 9, 14, 15, 20`, `Pos c0 = 0.550`) hit `94–100%` motor saturation at `300–355 RPM` due to mechanical load against the closed gate (not a PID gain limit).
+- **Notes for future sessions:**
+  - If `TurretPivot` leads slightly ahead during fast spins on a fresh battery, nudge `kV` down `0.0021 -> 0.00195`; if it buzzes at rest, raise `KS_ENGAGE_DEG` (`0.25 -> 0.40`) or trim `kS` (`0.085 -> 0.075`).
+
+---
+
 ## 2026-12-09 — Intake (13.7:1 + 80T:60T) & Transfer (5.2:1) Gear Ratio Update
 - **Files touched:** `Subsystems/Intake.java`, `Subsystems/Transfer.java`.
 - **Context / Why:**

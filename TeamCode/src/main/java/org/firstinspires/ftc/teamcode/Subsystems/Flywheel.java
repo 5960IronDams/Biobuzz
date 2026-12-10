@@ -43,7 +43,7 @@ public class Flywheel extends SubsystemBase {
     public static double TICKS_PER_REV = IronConstants.gobilda5203TicksPerRev(1.0);
 
     /** Velocity PIDF gains for REV Hub RUN_USING_ENCODER control. */
-    public static double kP = 200.0;
+    public static double kP = 300.0;
     public static double kI = 0.0;
     public static double kD = 0.0;
     public static double kF = 23.0;

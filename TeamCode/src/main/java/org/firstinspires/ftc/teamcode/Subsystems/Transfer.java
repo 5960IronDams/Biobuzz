@@ -35,17 +35,18 @@ public class Transfer extends SubsystemBase {
 
     // ---- Panels tuning ----
     /** Target transfer speed (RPM); higher = faster ball feed (5.2:1 motor = 1150 RPM no-load). */
-    public static double TRANSFER_RPM = 600.0;
+    public static double TRANSFER_RPM = 500.0;
     /**
      * Encoder ticks per output shaft revolution: goBILDA 5203 Yellow Jacket
      * geared 5.2:1 = 28 PPR x 5.2 = 145.6
      * (computed by {@link IronConstants#gobilda5203TicksPerRev(double)}).
      */
     public static double TICKS_PER_REV = IronConstants.gobilda5203TicksPerRev(5.2);
-    public static double kP = 35.0;
-    public static double kI = 0.0;
+    /** Velocity PIDF gains for REV Hub RUN_USING_ENCODER control (ticks/sec). */
+    public static double kP = 28.0;
+    public static double kI = 3.0;
     public static double kD = 0.0;
-    public static double kF = 12.5;
+    public static double kF = 17.5;
     /** True = motor wiring is flipped from the code's forward; swap if forward/reverse run the wrong way. */
     public static boolean MOTOR_REVERSED = false;//forward = sends items to turret.
 
