@@ -24,8 +24,8 @@ import org.firstinspires.ftc.teamcode.WattageLib.lib.PanelsGamepadDebug;
  *   <li>Left Trigger (toggle): auto-aim turret + LUT flywheel + auto-fire when ready.</li>
  *   <li>Left Bumper: stop shooting / panic reset.</li>
  *   <li>Dpad Left/Right: manual turret jog (when auto-aim is off).</li>
- *   <li>Right Trigger (hold): intake forward; A (hold): intake reverse.</li>
- *   <li>Right Bumper (hold): transfer forward; B (hold): transfer reverse.</li>
+ *   <li>Right Trigger (hold): intake forward (also runs transfer forward when not shooting and shoot gate is closed); A (hold): intake reverse.</li>
+ *   <li>Right Bumper (hold): transfer forward (when not shooting); B (hold): transfer reverse.</li>
  *   <li>Y: toggle gate servo; X + Dpad Left/Right: nudge gate servo.</li>
  *   <li>Dpad Down: lower ramp.</li>
  *   <li>Back: reset robot pose to alliance start.</li>
@@ -112,10 +112,16 @@ public class KeyBindings {
                 .whenActive(robot.intake.reverseCmd())
                 .whenInactive(robot.intake.stopCmd());
 
-        // Transfer / reservoir (Driver RB = forward, B = reverse; integrates with active shoot)
-        new Trigger(() -> DriveController.rightBumper().get() && !isShooting())
-                .whenActive(robot.transfer.holdCmd())
-                .whenInactive(robot.transfer.stopCmd());
+        // Transfer / reservoir (when not shooting: RB = manual forward,
+        // RT = also run forward while intaking with the shoot gate closed, B = reverse)
+        new Trigger(() -> !isShooting()
+                && !DriveController.b().get()
+                && (DriveController.rightBumper().get()
+                || (DriveController.rightTrigger(INTAKE_TRIGGER_THRESHOLD).get()
+                && !DriveController.a().get()
+                && robot.PosServ.isClosed()
+                && robot.PosServ.isAtPosition())))
+                .whileActiveOnce(robot.transfer.holdCmd(), true);
         new Trigger(() -> DriveController.b().get() && !isShooting())
                 .whileActiveOnce(robot.CommandF.reverseTransferCmd(), true);
 

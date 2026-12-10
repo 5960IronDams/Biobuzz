@@ -11,6 +11,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.IronConstants;
 import org.firstinspires.ftc.teamcode.RobotMain;
 import com.seattlesolvers.solverslib.command.Command;
+import com.seattlesolvers.solverslib.command.FunctionalCommand;
 import com.seattlesolvers.solverslib.command.SubsystemBase;
 
 /**
@@ -124,12 +125,17 @@ public class Transfer extends SubsystemBase {
     }
 
     /**
-     * Continuous hold: re-asserts TRANSFER_RPM forward every scheduler loop, so
-     * live Panels retunes apply immediately while held. For TeleOp bindings -
-     * releases should bind {@link #stopCmd}.
+     * Continuous hold: re-asserts TRANSFER_RPM forward every scheduler loop (so
+     * live Panels retunes apply immediately) and stops the motor when cancelled.
      */
     public Command holdCmd() {
-        return run(this::runForward);
+        return new FunctionalCommand(
+                () -> {},
+                this::runForward,
+                (interrupted) -> stop(),
+                () -> false,
+                this
+        ).setName("TransferHold");
     }
 
     /**

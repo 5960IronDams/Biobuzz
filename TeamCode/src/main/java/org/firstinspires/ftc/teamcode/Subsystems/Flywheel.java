@@ -42,11 +42,15 @@ public class Flywheel extends SubsystemBase {
     /** Encoder ticks per flywheel shaft revolution (goBILDA 5203 motor shaft = 28). */
     public static double TICKS_PER_REV = IronConstants.gobilda5203TicksPerRev(1.0);
 
-    /** Velocity PIDF gains for REV Hub RUN_USING_ENCODER control. */
-    public static double kP = 300.0;
+    /**
+     * Velocity PIDF gains for REV Hub RUN_USING_ENCODER control.
+     * kF sets baseline motor drive per target speed (higher raises steady RPM);
+     * kP speeds up recovery from ball-shot dips (too high increases 1-tick buzz).
+     */
+    public static double kP = 500.0;
     public static double kI = 0.0;
     public static double kD = 0.0;
-    public static double kF = 23.0;
+    public static double kF = 30.5;
     /** Set true if positive velocity spins the flywheel backward. */
     public static boolean MOTOR_REVERSED = false;
 
@@ -224,9 +228,9 @@ public class Flywheel extends SubsystemBase {
         applyPids(true);
     }
 
-    /** Adjust proportional gain {@link #kP} by {@code delta}, clamped to [5, 120]. */
+    /** Adjust proportional gain {@link #kP} by {@code delta}, clamped to [5, 1500]. */
     public void adjustKp(double delta) {
-        kP = Math.round(Math.max(5.0, Math.min(120.0, kP + delta)) * 10.0) / 10.0;
+        kP = Math.round(Math.max(5.0, Math.min(1500.0, kP + delta)) * 10.0) / 10.0;
         applyPids(true);
     }
 

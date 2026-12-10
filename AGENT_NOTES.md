@@ -21,6 +21,32 @@ Keep historical change notes, debugging post-mortems, tuning history, and multi-
 
 ---
 
+## 2026-12-09 — Capture Analysis (`213700`) Follow-ups: Loop Order, Flywheel PIDF & Auton Vision/Foresight
+- **Files touched:** `Commands/CommandFactory.java`, `Subsystems/Flywheel.java`.
+- **Auton Foresight vs. Vision finding (`213700.json`, `R_ShootPark` at `t=4.90..21.94s`):**
+  - `Toshoot` (`t=8.59..9.85s`) and `ToPark` (`t=16.02..19.46s` -> `HOLD` at `(13.69, 98.4, 89.8°)` with `0.0 in/s` in the no-vision zone) decelerated and settled smoothly—Pedro `ForesightConfig` (`0.50` / `0.185`, `headingFeedback = 2.86`) did **not** oscillate on its own.
+  - The apparent wobble during the stationary 6 s shoot `HOLD` (`t=9.85..16.02s`, `pinY` wandering `26.18 -> 22.23 -> 25.84 in`, `fusedY` jumping `24.82..28.94 in` 30 times) was caused by **VisionFusion** accepting alternating `USE_MT1_XY` solves flipping between `mt1Y ≈ 34–36 in` (`z ≈ -0.13..-0.15 m`, `pitch ≈ -7°..-9°`) and `mt1Y ≈ 18–20 in` (`z ≈ +0.11..+0.15 m`, `pitch ≈ +7°..+11°`) just under the `12°` `TipSanityFilter` tilt gate; each `±6.6..9.5 in` `dxy` snapped `fusedY` `±2–3 in` and Foresight drove the chassis back to hold target.
+- **CommandFactory execution order fix:**
+  - Replaced `ParallelCommandGroup` (`HashMap`, non-deterministic iteration order) in `TrackTarget()`, `buildAutoShoot()`, and `buildManualShoot()` with an internal `OrderedParallelCommand` (`LinkedHashMap`), guaranteeing `AimAtClosestGoal()` -> `rpmManagerCommand()` -> `hoodManagerCommand()` -> `FireAtGoal()` (and `manualRpmCommand()` -> `FireManualAtGoal()`) run strictly in order every loop so readiness never reads 1-loop-stale `aim` or `commandedRpm`.
+- **Flywheel PIDF defaults (`213700.json`):**
+  - Updated `Flywheel.kF` (`23.0 -> 30.5`) and `Flywheel.kP` (`300.0 -> 500.0`) based on steady-state effective `kF` across `1600–2000 RPM` (`kF_needed ≈ 30.3–31.5`) and the `t=609..621.8s` `kP=500/600/1000` test. Also widened `adjustKp()` upper clamp from `120.0` to `1500.0` so operator Dpad nudges do not snap `kP` down to `120.0`.
+- **Notes for future sessions:**
+  - Because `Flywheel` is `@Configurable`, reset/update saved Panels `Flywheel` values (`kF=30.5`, `kP=500.0`) if Panels overrides class defaults.
+  - If stationary vision wobble during `RedFront` `HOLD` persists, inspect camera pitch/height or cluster tag geometry causing the `±8 in` bimodal MT1 `Y`/`pitch`/`Z` flip around `Y=26.5 in` (or tighten `MAX_BOT_PITCH_DEG` / `CAM_Z_MIN_M` carefully after checking upright tag `pitch`/`Z`).
+
+---
+
+## 2026-12-09 — Capture Analysis (`213700`) & Transfer-While-Intaking
+- **Files touched:** `Subsystems/Transfer.java`, `TeleOp/KeyBindings.java`.
+- **Capture findings (`panels-capture-20261209-213700.json`, 883.6 s / 17,466 entries):**
+  - **General health:** Loop time steady at `42.1 ms` median (`60.1 ms` p95); only >150 ms spikes were init/start gaps (`t=8.59s`, `t=26.14s`). `HW health: OK` for 98.7% of frames (`TURRET OUT_OF_SCOPE` 8 brief wrap-edge overshoots to `±203°..220°`, 0 `STUCK` faults, `CRT |crosscheck|` median `0.82°`). Hood `|err|` median `0.00°` (`max 1.50°`).
+  - **`RPM_SMOOTH_TAU_S = 0.00`:** Turned off live at `t=633.0 s` (`Flywheel smoothed RPM == actual RPM` afterward); `Flywheel Ready` had 0 spurious flips while shooting because `CommandFactory` hysteresis (`on=65, off=100`) absorbs the `42.9 RPM` single-tick quantization step.
+  - **Transfer RPM (`500` target):** Steady `FEEDING` (`dt >= 0.35s`) holds `med=502.7, mean=500.3, std=33.2 RPM` (`1 tick / 50 ms = 8.24 RPM`); ball-impact dips (`med=494.5, mean=492.6`) vs steady feeding (`med=502.7, mean=497.9`) show no sustained bog-down with gate open. Early `-642.9` samples were 1–2 loop spin-downs immediately after reversing.
+  - **Wild-shot causes:** (1) `Flywheel` (`kF=23.0, kP=300.0, kI=0`) sits `-50 to -108 RPM` below target (`1600–1900 RPM` idle and `-49` to `-58 RPM` median during `FEEDING`, dipping to `-164.7 RPM`; temporary `kP=500..1000` at `t=609..622s` reduced `FEEDING` droop to `-15.3 RPM`). (2) `FireAtGoal` executes before `TrackTarget` inside SolversLib `ParallelCommandGroup`, evaluating readiness 1 loop stale (`t=101.63s` `aimErr=-12.35°`, `t=208.95s` `aimErr=+24.11°`, `t=742.07s` vision step `aimErr=-5.17°`) and keeping `FEEDING` active for 1 extra loop when SOTM/vision jumps occur.
+- **Code change:** Updated `Transfer.holdCmd()` to stop the motor in `end(interrupted)` and updated `KeyBindings` so forward transfer (`whileActiveOnce`) runs whenever `!isShooting() && !B` and either `RB` is held or `RT` (intake, without `A` reverse) is held with the shoot gate closed and settled (`PosServ.isClosed() && PosServ.isAtPosition()`). Using `whileActiveOnce` + `end() -> stop()` avoids scheduling `stopCmd()` on `whenInactive`, which would steal `transfer` from `autoShoot`/`manualShoot` if `LT`/`Op RT` is toggled while intaking.
+- **Notes for future sessions:**
+  - Watch for ball jamming against the closed gate (`Pos_A = 0.55`) when intaking for extended periods; if desired in Auto as well, add `robot.transfer.runCmd()` / `stopCmd()` alongside `robot.intake` in `R_Shoot_Flower_LShoot` / `L_Shoot_Flower_LShoot`.
+
 ## 2026-12-09 — Turret Simple PID + kV Tune & Auto-Shoot Intake (`panels-capture-20261209-195946.json`)
 - **Files touched:** `Subsystems/turret/TurretPivot.java`, `Commands/CommandFactory.java`.
 - **Context / Why:**

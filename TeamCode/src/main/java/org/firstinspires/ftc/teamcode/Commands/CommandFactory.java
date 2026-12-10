@@ -5,6 +5,7 @@ import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.pedropathing.math.Velocity;
 import com.seattlesolvers.solverslib.command.Command;
+import com.seattlesolvers.solverslib.command.CommandBase;
 import com.seattlesolvers.solverslib.command.Commands;
 import com.seattlesolvers.solverslib.command.FunctionalCommand;
 import com.seattlesolvers.solverslib.command.ParallelCommandGroup;
@@ -13,7 +14,10 @@ import com.seattlesolvers.solverslib.command.Subsystem;
 import com.seattlesolvers.solverslib.command.button.Trigger;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
@@ -321,21 +325,21 @@ public class CommandFactory {
         // TeleOp's toggleWhenActive(); its live state is exposed through the
         // is*OnTarget()/live*() accessors either way.
         if (hood != null) {
-            return new ParallelCommandGroup(
+            return parallelInOrder("TrackTarget",
                     // 1) Aim: spins the TURRET to the target; chassis stays with the driver.
                     AimAtClosestGoal(),
                     // 2) RPM manager: distance -> linear LUT -> slew-limited setpoint.
                     rpmManagerCommand(),
                     // 3) Hood manager: distance -> linear LUT -> slew-limited launch angle.
                     hoodManagerCommand()
-            ).setName("TrackTarget");
+            );
         }
-        return new ParallelCommandGroup(
+        return parallelInOrder("TrackTarget",
                 // 1) Aim: spins the TURRET to the target; chassis stays with the driver.
                 AimAtClosestGoal(),
                 // 2) RPM manager: distance -> linear LUT -> slew-limited setpoint.
                 rpmManagerCommand()
-        ).setName("TrackTarget");
+        );
     }
 
     /**
@@ -515,26 +519,96 @@ public class CommandFactory {
         return aim == null ? Commands.none() : buildAutoShoot();
     }
 
-    /** Builds the latched compound (called once, from the constructor). */
+    /**
+     * Runs {@link #TrackTarget()} first, then {@link #FireAtGoal()} in the same loop
+     * so readiness checks always read this loop's updated aim, RPM, and hood targets.
+     */
     private Command buildAutoShoot() {
-        return new ParallelCommandGroup(
+        return parallelInOrder("AutoShootAtGoal",
                 TrackTarget(),
                 FireAtGoal()
-        ).setName("AutoShootAtGoal");
+        );
     }
 
     /**
-     * Builds the compound manual shoot command: runs flywheel to MANUAL_SHOOT_RPM
-     * and auto-fires via transfer when at speed, without requiring or moving the turret.
+     * Runs {@link #manualRpmCommand()} first, then {@link #FireManualAtGoal()} in the same loop
+     * without requiring or moving the turret.
      */
     private Command buildManualShoot() {
         if (flywheel == null) {
             return Commands.none();
         }
-        return new ParallelCommandGroup(
+        return parallelInOrder("ManualShootAtGoal",
                 manualRpmCommand(),
                 FireManualAtGoal()
-        ).setName("ManualShootAtGoal");
+        );
+    }
+
+    /**
+     * Runs commands in parallel like {@link ParallelCommandGroup}, but preserves exact
+     * left-to-right execution order every loop (SolversLib's ParallelCommandGroup uses HashMap).
+     */
+    private static Command parallelInOrder(String name, Command... commands) {
+        return new OrderedParallelCommand(commands).setName(name);
+    }
+
+    private static final class OrderedParallelCommand extends CommandBase {
+        private final Map<Command, Boolean> commands = new LinkedHashMap<>();
+        private boolean runWhenDisabled = true;
+
+        OrderedParallelCommand(Command... cmds) {
+            for (Command cmd : cmds) {
+                if (!Collections.disjoint(cmd.getRequirements(), m_requirements)) {
+                    throw new IllegalArgumentException("Multiple commands in a parallel group cannot require the same subsystems");
+                }
+                commands.put(cmd, false);
+                m_requirements.addAll(cmd.getRequirements());
+                runWhenDisabled &= cmd.runsWhenDisabled();
+            }
+        }
+
+        @Override
+        public void initialize() {
+            for (Map.Entry<Command, Boolean> entry : commands.entrySet()) {
+                entry.getKey().initialize();
+                entry.setValue(true);
+            }
+        }
+
+        @Override
+        public void execute() {
+            for (Map.Entry<Command, Boolean> entry : commands.entrySet()) {
+                if (!entry.getValue()) {
+                    continue;
+                }
+                Command cmd = entry.getKey();
+                cmd.execute();
+                if (cmd.isFinished()) {
+                    cmd.end(false);
+                    entry.setValue(false);
+                }
+            }
+        }
+
+        @Override
+        public void end(boolean interrupted) {
+            for (Map.Entry<Command, Boolean> entry : commands.entrySet()) {
+                if (entry.getValue()) {
+                    entry.getKey().end(interrupted);
+                    entry.setValue(false);
+                }
+            }
+        }
+
+        @Override
+        public boolean isFinished() {
+            return !commands.containsValue(true);
+        }
+
+        @Override
+        public boolean runsWhenDisabled() {
+            return runWhenDisabled;
+        }
     }
 
     /**
