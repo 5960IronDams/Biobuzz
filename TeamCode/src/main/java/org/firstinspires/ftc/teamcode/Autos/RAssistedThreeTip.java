@@ -41,8 +41,8 @@ public class RAssistedThreeTip extends AutoOpModeBase {
                         follow(robot.follower, pp.path("collectFlower")).withTimeout(3000)
                 ),
                 //stop intake
+                new WaitCommand(10000),
                 robot.intake.stopCmd(),
-                new WaitCommand(13000),
                 //go to shoot position
                 follow(robot.follower, pp.path("shoot")),
                 //ramp up
@@ -50,7 +50,7 @@ public class RAssistedThreeTip extends AutoOpModeBase {
                 //shoot
                 new ParallelCommandGroup(
                         robot.intake.runCmd(),
-                        autoShoot().withTimeout(2300)
+                        autoShoot().withTimeout(2150)
                 ),
                 autoShootReverseBlip().withTimeout(1200),
                 //stop intake

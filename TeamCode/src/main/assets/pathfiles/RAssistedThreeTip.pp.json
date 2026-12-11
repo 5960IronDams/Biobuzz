@@ -1,6 +1,6 @@
 {
   "version": "2.0.0",
-  "timestamp": "2026-12-11T16:49:42.730Z",
+  "timestamp": "2026-12-11T17:11:23.739Z",
   "startPoint": {
     "x": 56,
     "y": 8,
@@ -46,12 +46,12 @@
       },
       "controlPoints": [
         {
-          "x": 39.84144212254287,
-          "y": 51.5061149913942
+          "x": 45.01646824584486,
+          "y": 46.331088868092216
         }
       ],
       "heading": {
-        "type": "linear",
+        "type": "piecewise",
         "reverse": true,
         "degrees": 0,
         "startDeg": 70,
@@ -60,12 +60,24 @@
           "segments": [
             {
               "startProgress": 0,
+              "endProgress": 0.5,
+              "interpolationType": "linear",
+              "reversed": false,
+              "continueFromPrevious": false,
+              "parameters": {
+                "startDeg": 70,
+                "endDeg": 180
+              }
+            },
+            {
+              "startProgress": 0.5,
               "endProgress": 1,
               "interpolationType": "linear",
               "reversed": false,
+              "continueFromPrevious": false,
               "parameters": {
-                "startDeg": 0,
-                "endDeg": 0
+                "startDeg": 180,
+                "endDeg": 180
               }
             }
           ]
