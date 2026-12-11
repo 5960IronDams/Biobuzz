@@ -136,6 +136,8 @@ public class CommandFactory {
     public static boolean REQUIRE_STABLE_ROTATION = true;
     /** Grace period (s) after OpMode start during which chassis motion checks are skipped. */
     public static double MOTION_WARMUP_S = 0.5;
+    /** Duration (s) to blip the transfer in reverse when {@link #AutoShootAtGoalWithReverseBlip()} first becomes ready. */
+    public static double AUTO_SHOOT_REVERSE_BLIP_S = 0.3;
 
     // =====================================================================
     //  State
@@ -217,7 +219,7 @@ public class CommandFactory {
                         () -> RobotMain.CurrentAlliance, this::getCommandedRpm);
 
         // Build the single latched instance LAST — its halves need `aim`.
-        autoShootCmd = aim == null ? null : buildAutoShoot();
+        autoShootCmd = aim == null ? null : buildAutoShoot(false);
         // Manual shoot requires flywheel; does not require turret or aim.
         manualShootCmd = flywheel == null ? null : buildManualShoot();
     }
@@ -353,7 +355,18 @@ public class CommandFactory {
      * cancel {@link #AutoShootAtGoal()}.
      */
     public Command FireAtGoal() {
+        return FireAtGoal(false);
+    }
+
+    /**
+     * Same as {@link #FireAtGoal()}, with an optional initial reverse blip of
+     * {@link #AUTO_SHOOT_REVERSE_BLIP_S} seconds on the transfer when ready-to-shoot is first reached.
+     */
+    public Command FireAtGoal(boolean reverseBlipOnReady) {
         final Subsystem[] requirements = new Subsystem[]{PosServ, transfer};
+        final boolean[] blipStarted = {false};
+        final boolean[] blipDone = {!reverseBlipOnReady};
+        final long[] blipStartNs = {0L};
         return new FunctionalCommand(
                 () -> {
                     firing = true;
@@ -364,6 +377,9 @@ public class CommandFactory {
                     flywheelBandLatched = false;
                     flywheelInToleranceSinceNs = 0L;
                     transferState = FeedState.OFF;
+                    blipStarted[0] = false;
+                    blipDone[0] = !reverseBlipOnReady || AUTO_SHOOT_REVERSE_BLIP_S <= 0.0;
+                    blipStartNs[0] = 0L;
                     closeGate();
                 },
                 () -> {
@@ -378,6 +394,22 @@ public class CommandFactory {
                             && PosServ.isClosed()
                             && PosServ.isAtPosition();
 
+                    boolean blippingReverse = false;
+                    if (!manualRev && !manualFwd && !fireSuppressedByDriver && !blipDone[0]) {
+                        if (!blipStarted[0] && r.all) {
+                            blipStarted[0] = true;
+                            blipStartNs[0] = System.nanoTime();
+                        }
+                        if (blipStarted[0]) {
+                            double blipElapsedS = (System.nanoTime() - blipStartNs[0]) / 1.0e9;
+                            if (blipElapsedS >= AUTO_SHOOT_REVERSE_BLIP_S) {
+                                blipDone[0] = true;
+                            } else {
+                                blippingReverse = true;
+                            }
+                        }
+                    }
+
                     if (manualRev) {
                         openGate();
                         if (transfer != null) transfer.runReverse();
@@ -387,6 +419,11 @@ public class CommandFactory {
                         openGate();
                         if (transfer != null) transfer.runForward();
                         setTransferState(FeedState.MANUAL);
+                    } else if (blippingReverse) {
+                        openGate();
+                        if (transfer != null) transfer.runReverse();
+                        stopAutoFireIntakeIfOwned();
+                        setTransferState(FeedState.REVERSING);
                     } else if (!fireSuppressedByDriver && r.shooterReady) {
                         openGate();
                         if (r.gate) {
@@ -411,7 +448,7 @@ public class CommandFactory {
                         }
                     }
                     if (RobotMain.DASHBOARD) {
-                        reportReadinessDetails(r, autoReady, manualFwd, manualRev);
+                        reportReadinessDetails(r, autoReady && !blippingReverse, manualFwd, manualRev);
                     }
                 },
                 (interrupted) -> {
@@ -431,7 +468,7 @@ public class CommandFactory {
                 },
                 () -> false, // latched
                 requirements
-        ).setName("FireAtGoal");
+        ).setName(reverseBlipOnReady ? "FireAtGoalWithReverseBlip" : "FireAtGoal");
     }
 
     /**
@@ -525,17 +562,27 @@ public class CommandFactory {
      * {@link #getAutoShootCommand()} instead.
      */
     public Command AutoShootAtGoal() {
-        return aim == null ? Commands.none() : buildAutoShoot();
+        return aim == null ? Commands.none() : buildAutoShoot(false);
     }
 
     /**
-     * Runs {@link #TrackTarget()} first, then {@link #FireAtGoal()} in the same loop
+     * Auto-shoot command that blips the transfer in reverse for {@link #AUTO_SHOOT_REVERSE_BLIP_S}
+     * seconds as soon as it hits ready-to-shoot status, then feeds forward normally.
+     * Always returns a fresh command tree.
+     */
+    public Command AutoShootAtGoalWithReverseBlip() {
+        return aim == null ? Commands.none() : buildAutoShoot(true);
+    }
+
+    /**
+     * Runs {@link #TrackTarget()} first, then {@link #FireAtGoal(boolean)} in the same loop
      * so readiness checks always read this loop's updated aim, RPM, and hood targets.
      */
-    private Command buildAutoShoot() {
-        return parallelInOrder("AutoShootAtGoal",
+    private Command buildAutoShoot(boolean reverseBlipOnReady) {
+        return parallelInOrder(
+                reverseBlipOnReady ? "AutoShootAtGoalWithReverseBlip" : "AutoShootAtGoal",
                 TrackTarget(),
-                FireAtGoal()
+                FireAtGoal(reverseBlipOnReady)
         );
     }
 

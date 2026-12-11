@@ -18,6 +18,7 @@ import org.firstinspires.ftc.teamcode.Subsystems.RgbLights;
 import org.firstinspires.ftc.teamcode.WattageLib.lib.ALLIANCE_COLOR;
 import org.firstinspires.ftc.teamcode.WattageLib.lib.PPAssets;
 import org.firstinspires.ftc.teamcode.WattageLib.lib.PPFile;
+import org.firstinspires.ftc.teamcode.WattageLib.pedroHelpers.PedroFollow;
 import org.firstinspires.ftc.teamcode.Subsystems.Vision.VisionFusion;
 
 //@Autonomous(name = "Red_AutoOpMode", group = "Autos")
@@ -45,6 +46,14 @@ public abstract class AutoOpModeBase extends OpMode {
     /** Returns a fresh auto-shoot command for this auto's command group (null if turret is absent). */
     public Command autoShoot() {
         return robot == null ? null : robot.CommandF.AutoShootAtGoal();
+    }
+
+    /**
+     * Returns a fresh auto-shoot command that blips the transfer in reverse for
+     * {@code CommandFactory.AUTO_SHOOT_REVERSE_BLIP_S} seconds when ready-to-shoot is first reached.
+     */
+    public Command autoShootReverseBlip() {
+        return robot == null ? null : robot.CommandF.AutoShootAtGoalWithReverseBlip();
     }
 
     /**
@@ -97,6 +106,29 @@ public abstract class AutoOpModeBase extends OpMode {
      */
     public Command rampUp() {
         return robot == null || robot.ramp == null ? new InstantCommand() : robot.ramp.upCmd();
+    }
+
+    /**
+     * Wiggles the robot left and right (rumble) to agitate balls; stop with {@code .withTimeout(...)}.
+     */
+    public Command shaker() {
+        return robot == null ? Commands.none() : PedroFollow.shaker(robot.follower);
+    }
+
+    /**
+     * Pulls the robot forward and back to agitate balls; stop with {@code .withTimeout(...)}.
+     */
+    public Command forwardBump() {
+        return forwardBump(false);
+    }
+
+    /**
+     * Pulls the robot forward and back to agitate balls; stop with {@code .withTimeout(...)}.
+     *
+     * @param reverseFirst true = reverse first then pull forward; false = forward first then reverse.
+     */
+    public Command forwardBump(boolean reverseFirst) {
+        return robot == null ? Commands.none() : PedroFollow.forwardBump(robot.follower, reverseFirst);
     }
 
     @Override
