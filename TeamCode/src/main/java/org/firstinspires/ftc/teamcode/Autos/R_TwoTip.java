@@ -35,9 +35,9 @@ public class R_TwoTip extends AutoOpModeBase {
                 ),
                 // Raise ramp and traverse to scoring side
                 new ParallelCommandGroup(
-                        rampUp(),
                         follow(robot.follower, pp.path("shootTraverse"))
                 ),
+                rampUp(),
                 robot.intake.stopCmd(),
                 // Shoot collected balls
                 new ParallelCommandGroup(
@@ -51,15 +51,16 @@ public class R_TwoTip extends AutoOpModeBase {
                         rampDown(),
                         follow(robot.follower, pp.path("getFlowerTwo")).withTimeout(3500)
                 ),
-                rampDown(),
-                // Drive to final shoot/park position
-                follow(robot.follower, pp.path("shootPark")),
                 robot.intake.stopCmd(),
-                // Final shot and stop intake
                 new ParallelCommandGroup(
                         robot.intake.runCmd(),
                         autoShoot().withTimeout(4500)
                 ),
+                // Drive to final shoot/park position
+                follow(robot.follower, pp.path("shootPark")),
+                rampUp(),
+                robot.intake.stopCmd(),
+                // Final shot and stop intake
                 robot.intake.stopCmd()
         );
     }
