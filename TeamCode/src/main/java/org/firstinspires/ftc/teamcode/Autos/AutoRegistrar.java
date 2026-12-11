@@ -33,6 +33,7 @@ public final class AutoRegistrar {
             L_Shoot_Flower_LShoot.class,
             R_TwoTip.class,
             L_ThreeTip.class,
+            RAssistedThreeTip.class,
     };
 
     @OpModeRegistrar
