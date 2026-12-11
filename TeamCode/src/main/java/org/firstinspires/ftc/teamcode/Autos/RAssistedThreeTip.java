@@ -5,6 +5,7 @@ import static org.firstinspires.ftc.teamcode.WattageLib.pedroHelpers.PedroFollow
 import com.seattlesolvers.solverslib.command.Command;
 import com.seattlesolvers.solverslib.command.ParallelCommandGroup;
 import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
+import com.seattlesolvers.solverslib.command.WaitCommand;
 
 import org.firstinspires.ftc.teamcode.WattageLib.lib.ALLIANCE_COLOR;
 
@@ -26,8 +27,9 @@ public class RAssistedThreeTip extends AutoOpModeBase {
                 //shoot
                 new ParallelCommandGroup(
                         robot.intake.runCmd(),
-                        autoShoot().withTimeout(3500)
+                        autoShoot().withTimeout(2300)
                 ),
+                autoShootReverseBlip().withTimeout(1200),
                 //stop intake
                 robot.intake.stopCmd(),
                 //lower ramp
@@ -40,15 +42,17 @@ public class RAssistedThreeTip extends AutoOpModeBase {
                 ),
                 //stop intake
                 robot.intake.stopCmd(),
+                new WaitCommand(13000),
+                //go to shoot position
+                follow(robot.follower, pp.path("shoot")),
                 //ramp up
                 rampUp(),
-                //go to shoot position
-                follow(robot.follower, pp.path("shoot")).withTimeout(14500),
                 //shoot
                 new ParallelCommandGroup(
                         robot.intake.runCmd(),
-                        autoShoot().withTimeout(3500)
+                        autoShoot().withTimeout(2300)
                 ),
+                autoShootReverseBlip().withTimeout(1200),
                 //stop intake
                 robot.intake.stopCmd(),
                 new ParallelCommandGroup(
@@ -56,6 +60,11 @@ public class RAssistedThreeTip extends AutoOpModeBase {
                         robot.intake.runCmd(),
                         //go into garden
                         follow(robot.follower, pp.path("collectGarden"))
+                ),
+
+                new ParallelCommandGroup(
+                        robot.intake.runCmd(),
+                        autoShoot().withTimeout(2300)
                 ),
                 //stop intake
                 robot.intake.stopCmd(),

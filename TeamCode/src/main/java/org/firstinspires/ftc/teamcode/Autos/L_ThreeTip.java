@@ -23,8 +23,9 @@ public class L_ThreeTip extends AutoOpModeBase {
                 // Shoot preload
                 new ParallelCommandGroup(
                         robot.intake.runCmd(),
-                        autoShoot().withTimeout(4000)
+                        autoShoot().withTimeout(2800)
                 ),
+                autoShootReverseBlip().withTimeout(1200),
                 // Lower ramp and collect first flower
                 rampDown(),
                 new ParallelCommandGroup(
@@ -39,8 +40,9 @@ public class L_ThreeTip extends AutoOpModeBase {
                 // Shoot first flower load
                 new ParallelCommandGroup(
                         robot.intake.runCmd(),
-                        autoShoot().withTimeout(4500)
+                        autoShoot().withTimeout(3300)
                 ),
+                autoShootReverseBlip().withTimeout(1200),
                 robot.intake.stopCmd(),
                 // Cross under the hive to the garden side
                 follow(robot.follower, pp.path("traverseHive")),
@@ -55,8 +57,9 @@ public class L_ThreeTip extends AutoOpModeBase {
                 follow(robot.follower, pp.path("setFlowerShoot")),
                 new ParallelCommandGroup(
                         robot.intake.runCmd(),
-                        autoShoot().withTimeout(4000)
+                        autoShoot().withTimeout(2800)
                 ),
+                autoShootReverseBlip().withTimeout(1200),
                 robot.intake.stopCmd(),
                 // Lower ramp and collect second flower
                 rampDown(),
@@ -68,8 +71,9 @@ public class L_ThreeTip extends AutoOpModeBase {
                 follow(robot.follower, pp.path("positionShoot")),
                 new ParallelCommandGroup(
                         robot.intake.runCmd(),
-                        autoShoot().withTimeout(4000)
+                        autoShoot().withTimeout(2800)
                 ),
+                autoShootReverseBlip().withTimeout(1200),
                 follow(robot.follower, pp.path("park"))
         );
     }

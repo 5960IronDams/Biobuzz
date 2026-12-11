@@ -24,7 +24,8 @@ public class R_Shoot_Flower_LShoot extends AutoOpModeBase {
                 //goto easier shot
                 follow(robot.follower, pp.path("Toshoot")),
                 //fire or whatever.
-                autoShoot().withTimeout(5000),
+                autoShoot().withTimeout(3800),
+                autoShootReverseBlip().withTimeout(1200),
                 //goto flower and intake
                 new ParallelCommandGroup(
                         rampDown(),
@@ -40,7 +41,8 @@ public class R_Shoot_Flower_LShoot extends AutoOpModeBase {
                         follow(robot.follower, pp.path("ToLeftShoot")).withTimeout(5000)
                 ),
                 //fire at Hive L.
-                autoShoot().withTimeout(5000),
+                autoShoot().withTimeout(3800),
+                autoShootReverseBlip().withTimeout(1200),
                 //goto park
                 follow(robot.follower, pp.path("ToPark"))
 

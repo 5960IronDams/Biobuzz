@@ -22,7 +22,8 @@ public class R_ShootPark extends AutoOpModeBase {
                 //goto easier shot
                 follow(robot.follower, pp.path("Toshoot")),
                 //fire or whatever.
-                autoShoot().withTimeout(6000),
+                autoShoot().withTimeout(4800),
+                autoShootReverseBlip().withTimeout(1200),
                 //goto park
                 follow(robot.follower, pp.path("ToPark"))
         );
