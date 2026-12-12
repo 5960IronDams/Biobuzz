@@ -36,21 +36,25 @@ public class R_BESTAUTO extends AutoOpModeBase {
                 robot.intake.stopCmd(),
                 new WaitCommand(10000),
                 new ParallelCommandGroup(
-                        autoShoot().withTimeout(4000)
+                        autoShoot().withTimeout(3000)
                 ),
 
-                //stop intake
+                //stop intake   `
                 robot.intake.stopCmd(),
                 //get flower
                 new ParallelCommandGroup(
                         robot.intake.runCmd(),
                         rampDown(),
-                        follow(robot.follower, pp.path("collect flower")).withTimeout(3500)
+                        follow(robot.follower, pp.path("collect flower")).withTimeout(2800)
+                ),
+                new ParallelCommandGroup(
+                        robot.intake.runCmd(),
+                        forwardBump(true).withTimeout(1000)
                 ),
                 follow(robot.follower, pp.path("shoot")),
                 new ParallelCommandGroup(
                         robot.intake.runCmd(),
-                        autoShoot().withTimeout(4000)
+                        autoShoot().withTimeout(3000)
                 ),
                 new ParallelCommandGroup(
                         robot.intake.stopCmd(),

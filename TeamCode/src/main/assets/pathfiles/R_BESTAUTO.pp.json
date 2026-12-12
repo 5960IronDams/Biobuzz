@@ -1,6 +1,6 @@
 {
   "version": "2.0.0",
-  "timestamp": "2026-12-11T23:39:35.001Z",
+  "timestamp": "2026-12-12T15:15:36.413Z",
   "startPoint": {
     "x": 11.346917450365723,
     "y": 22.34221525600836,
@@ -19,13 +19,13 @@
       "waitAfterName": "",
       "kind": "atomic",
       "endPoint": {
-        "x": 8.207868338557994,
-        "y": 7.611285266457682
+        "x": 11.003697098162823,
+        "y": 46.59756408094725
       },
       "controlPoints": [
         {
           "x": 47.76007006163121,
-          "y": 5.332406329326466
+          "y": 50.37631412295984
         }
       ],
       "heading": {
@@ -73,21 +73,17 @@
       "waitAfterName": "",
       "kind": "atomic",
       "endPoint": {
-        "x": 11.902560083594567,
-        "y": 46.72309299895507
+        "x": 30.230770841004006,
+        "y": 6.18357598468503
       },
       "controlPoints": [
         {
-          "x": 4.435736677115988,
-          "y": 29.34853504031709
-        },
-        {
-          "x": 46.69782673022975,
-          "y": 53.34377229769385
+          "x": 42.956044031671425,
+          "y": 51.09386983724355
         }
       ],
       "heading": {
-        "type": "linear",
+        "type": "piecewise",
         "reverse": false,
         "degrees": 0,
         "startDeg": 180,
@@ -96,28 +92,6 @@
           "segments": [
             {
               "startProgress": 0,
-              "endProgress": 0.5,
-              "interpolationType": "linear",
-              "reversed": false,
-              "continueFromPrevious": false,
-              "parameters": {
-                "startDeg": 180,
-                "endDeg": 180
-              }
-            },
-            {
-              "startProgress": 0.5,
-              "endProgress": 0.75,
-              "interpolationType": "linear",
-              "reversed": false,
-              "continueFromPrevious": false,
-              "parameters": {
-                "startDeg": 270,
-                "endDeg": 180
-              }
-            },
-            {
-              "startProgress": 0.75,
               "endProgress": 1,
               "interpolationType": "linear",
               "reversed": false,
@@ -142,25 +116,16 @@
       "waitAfterName": "",
       "kind": "atomic",
       "endPoint": {
-        "x": 46.05773249738767,
-        "y": 10.350052246603967
+        "x": 7.6927489628102785,
+        "y": 6.156309107196723
       },
-      "controlPoints": [
-        {
-          "x": 34.486858653612465,
-          "y": 52.308914896593706
-        },
-        {
-          "x": 29.503885456093943,
-          "y": 21.930963550213434
-        }
-      ],
+      "controlPoints": [],
       "heading": {
-        "type": "piecewise",
+        "type": "linear",
         "reverse": false,
         "degrees": 0,
-        "startDeg": 0,
-        "endDeg": 0,
+        "startDeg": 180,
+        "endDeg": 180,
         "piecewiseHeading": {
           "segments": [
             {
@@ -190,24 +155,31 @@
       }
     },
     {
-      "kind": "atomic",
       "id": "line-mxjlpiqc-svaw5o",
+      "color": "#9c755f",
+      "name": "park",
+      "locked": false,
+      "waitBeforeMs": 0,
+      "waitAfterMs": 0,
+      "waitBeforeName": "",
+      "waitAfterName": "",
+      "kind": "atomic",
       "endPoint": {
         "x": 10.57183908045977,
         "y": 96.69905956112852
       },
       "controlPoints": [
         {
-          "x": 17.000761079508496,
-          "y": 30.713580882610167
+          "x": 34.39702891704967,
+          "y": 34.75200020203937
         }
       ],
       "heading": {
         "type": "linear",
         "reverse": false,
         "degrees": 0,
-        "startDeg": 90,
-        "endDeg": 270,
+        "startDeg": 180,
+        "endDeg": 180,
         "piecewiseHeading": {
           "segments": [
             {
@@ -222,14 +194,7 @@
             }
           ]
         }
-      },
-      "color": "#9c755f",
-      "locked": false,
-      "waitBeforeMs": 0,
-      "waitAfterMs": 0,
-      "waitBeforeName": "",
-      "waitAfterName": "",
-      "name": "park"
+      }
     }
   ],
   "shapes": [

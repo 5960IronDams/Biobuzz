@@ -35,7 +35,8 @@ public final class AutoRegistrar {
             L_ThreeTip.class,
             RAssistedThreeTip.class,
             L_ShootAndPark.class,
-            R_BESTAUTO.class
+            R_BESTAUTO.class,
+            R_Shoot_Flower_Park.class
     };
 
     @OpModeRegistrar

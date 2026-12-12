@@ -5,6 +5,7 @@ import static org.firstinspires.ftc.teamcode.WattageLib.pedroHelpers.PedroFollow
 import com.seattlesolvers.solverslib.command.Command;
 import com.seattlesolvers.solverslib.command.ParallelCommandGroup;
 import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
+import com.seattlesolvers.solverslib.command.WaitCommand;
 
 import org.firstinspires.ftc.teamcode.WattageLib.lib.ALLIANCE_COLOR;
 

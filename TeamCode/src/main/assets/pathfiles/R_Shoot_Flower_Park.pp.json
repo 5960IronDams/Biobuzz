@@ -1,0 +1,204 @@
+{
+  "version": "2.0.0",
+  "timestamp": "2026-12-12T14:52:15.595Z",
+  "startPoint": {
+    "x": 58.2120431146483,
+    "y": 9.04819764351469,
+    "name": "start",
+    "locked": false,
+    "headingDeg": 90
+  },
+  "lines": [
+    {
+      "id": "line-mw5ek8fe-ahmm4v",
+      "color": "#f28e2b",
+      "name": "Toshoot",
+      "locked": false,
+      "waitBeforeMs": 0,
+      "waitAfterMs": 0,
+      "waitBeforeName": "",
+      "waitAfterName": "",
+      "kind": "atomic",
+      "endPoint": {
+        "x": 58.117980888943514,
+        "y": 20.830702972284637
+      },
+      "controlPoints": [],
+      "heading": {
+        "type": "linear",
+        "reverse": false,
+        "degrees": 0,
+        "startDeg": 90,
+        "endDeg": 90,
+        "piecewiseHeading": {
+          "segments": [
+            {
+              "startProgress": 0,
+              "endProgress": 1,
+              "interpolationType": "linear",
+              "reversed": false,
+              "parameters": {
+                "startDeg": 0,
+                "endDeg": 0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "line-mwgtd3gw-gwyksy",
+      "color": "#4e79a7",
+      "name": "ToFlower",
+      "locked": false,
+      "waitBeforeMs": 0,
+      "waitAfterMs": 0,
+      "waitBeforeName": "",
+      "waitAfterName": "",
+      "kind": "atomic",
+      "endPoint": {
+        "x": 11.606844305120163,
+        "y": 47.46238244514106
+      },
+      "controlPoints": [
+        {
+          "x": 31.228764850840957,
+          "y": 47.81306220855134
+        }
+      ],
+      "heading": {
+        "type": "tangential",
+        "reverse": false
+      }
+    },
+    {
+      "id": "line-mwgth14c-h8nk7m",
+      "color": "#f28e2b",
+      "name": "ToPark",
+      "locked": false,
+      "waitBeforeMs": 0,
+      "waitAfterMs": 0,
+      "waitBeforeName": "",
+      "waitAfterName": "",
+      "kind": "atomic",
+      "endPoint": {
+        "x": 10.42398119122257,
+        "y": 94.62904911180775
+      },
+      "controlPoints": [
+        {
+          "x": 42.14654135780036,
+          "y": 52.203795081502086
+        }
+      ],
+      "heading": {
+        "type": "constant",
+        "reverse": false,
+        "degrees": 180,
+        "startDeg": 270,
+        "endDeg": 320,
+        "piecewiseHeading": {
+          "segments": [
+            {
+              "startProgress": 0,
+              "endProgress": 1,
+              "interpolationType": "linear",
+              "reversed": false,
+              "parameters": {
+                "startDeg": 0,
+                "endDeg": 0
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "shapes": [
+    {
+      "id": "triangle-1",
+      "name": "Red Goal",
+      "vertices": [
+        {
+          "x": 141.5,
+          "y": 70
+        },
+        {
+          "x": 141.5,
+          "y": 141.5
+        },
+        {
+          "x": 118.3,
+          "y": 141.5
+        },
+        {
+          "x": 135.5,
+          "y": 118
+        },
+        {
+          "x": 136.3,
+          "y": 70.2
+        }
+      ],
+      "color": "#dc2626",
+      "fillColor": "#ff6b6b"
+    },
+    {
+      "id": "triangle-2",
+      "name": "Blue Goal",
+      "vertices": [
+        {
+          "x": 6.2,
+          "y": 116.9
+        },
+        {
+          "x": 25,
+          "y": 141.5
+        },
+        {
+          "x": 0,
+          "y": 141.5
+        },
+        {
+          "x": 0,
+          "y": 70
+        },
+        {
+          "x": 6,
+          "y": 70
+        }
+      ],
+      "color": "#2563eb",
+      "fillColor": "#60a5fa"
+    }
+  ],
+  "sequence": [
+    {
+      "kind": "path",
+      "lineId": "line-mw5ek8fe-ahmm4v"
+    },
+    {
+      "kind": "path",
+      "lineId": "line-mwgtd3gw-gwyksy"
+    },
+    {
+      "kind": "path",
+      "lineId": "line-mwgth14c-h8nk7m"
+    }
+  ],
+  "fieldPoints": [],
+  "robot": {
+    "forwardVelocity": 55,
+    "strafeVelocity": 40,
+    "aVelocity": 2.5132741228718345,
+    "kFriction": 0.1,
+    "rLength": 18,
+    "rWidth": 18,
+    "drivetrainOffsetX": 0,
+    "drivetrainOffsetY": 0,
+    "safetyMargin": 1,
+    "maxAcceleration": 20,
+    "maxDeceleration": 20
+  },
+  "activePaths": []
+}
