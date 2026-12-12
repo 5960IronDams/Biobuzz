@@ -30,7 +30,11 @@ public class L_ThreeTip extends AutoOpModeBase {
                 rampDown(),
                 new ParallelCommandGroup(
                         robot.intake.runCmd(),
-                        follow(robot.follower, pp.path("collectFlowerOne")).withTimeout(3500)
+                        follow(robot.follower, pp.path("collectFlowerOne")).withTimeout(2200)
+                ),
+                new ParallelCommandGroup(
+                        robot.intake.runCmd(),
+                        forwardBump(true).withTimeout(1300)
                 ),
                 // Raise ramp and stop intake before passing under hive
                 rampUp(),
@@ -65,7 +69,11 @@ public class L_ThreeTip extends AutoOpModeBase {
                 rampDown(),
                 new ParallelCommandGroup(
                         robot.intake.runCmd(),
-                        follow(robot.follower, pp.path("collectFlowerTwo")).withTimeout(3500)
+                        follow(robot.follower, pp.path("collectFlowerTwo")).withTimeout(2200)
+                ),
+                new ParallelCommandGroup(
+                        robot.intake.runCmd(),
+                        forwardBump(true).withTimeout(1300)
                 ),
                 // Move to shooting spot, shoot, and park
                 follow(robot.follower, pp.path("positionShoot")),

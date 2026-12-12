@@ -32,8 +32,12 @@ public class L_Shoot_Flower_LShoot extends AutoOpModeBase {
                         robot.intake.runCmd(),
                         follow(robot.follower, pp.path("ToFlower")).withTimeout(2500)
                 ),
+                new ParallelCommandGroup(
+                        robot.intake.runCmd(),
+                        forwardBump(true).withTimeout(1300)
+                ),
                 //intake at flower for a bit
-                new WaitCommand(3000),
+                new WaitCommand(1000),
                 //turn off intake, ramp up, and goto left shoot.
                 new ParallelCommandGroup(
                         rampUp(),

@@ -1,6 +1,6 @@
 {
   "version": "2.0.0",
-  "timestamp": "2026-11-14T20:07:00.675Z",
+  "timestamp": "2026-12-11T18:39:28.396Z",
   "startPoint": {
     "x": 58.2120431146483,
     "y": 9.04819764351469,
@@ -47,8 +47,15 @@
       }
     },
     {
-      "kind": "atomic",
       "id": "line-mwgtd3gw-gwyksy",
+      "color": "#4e79a7",
+      "name": "ToFlower",
+      "locked": false,
+      "waitBeforeMs": 0,
+      "waitAfterMs": 0,
+      "waitBeforeName": "",
+      "waitAfterName": "",
+      "kind": "atomic",
       "endPoint": {
         "x": 11.606844305120163,
         "y": 47.46238244514106
@@ -62,21 +69,21 @@
       "heading": {
         "type": "tangential",
         "reverse": false
-      },
-      "color": "#4e79a7",
+      }
+    },
+    {
+      "id": "line-mwgtetx1-aqyzqd",
+      "color": "#b07aa1",
+      "name": "ToLeftShoot",
       "locked": false,
       "waitBeforeMs": 0,
       "waitAfterMs": 0,
       "waitBeforeName": "",
       "waitAfterName": "",
-      "name": "ToFlower"
-    },
-    {
       "kind": "atomic",
-      "id": "line-mwgtetx1-aqyzqd",
       "endPoint": {
-        "x": 57.59064785788923,
-        "y": 120.20846394984326
+        "x": 35.26410658307209,
+        "y": 131.88923719958203
       },
       "controlPoints": [
         {
@@ -84,8 +91,8 @@
           "y": 43.55273052191012
         },
         {
-          "x": 15.629384990257545,
-          "y": 126.07178911728992
+          "x": 29.971600246265908,
+          "y": 118.53103676619274
         }
       ],
       "heading": {
@@ -108,23 +115,28 @@
             }
           ]
         }
-      },
-      "color": "#b07aa1",
+      }
+    },
+    {
+      "id": "line-mwgth14c-h8nk7m",
+      "color": "#f28e2b",
+      "name": "ToPark",
       "locked": false,
       "waitBeforeMs": 0,
       "waitAfterMs": 0,
       "waitBeforeName": "",
       "waitAfterName": "",
-      "name": "ToLeftShoot"
-    },
-    {
       "kind": "atomic",
-      "id": "line-mwgth14c-h8nk7m",
       "endPoint": {
-        "x": 12.937565308254964,
-        "y": 117.10344827586208
+        "x": 7.910397074190177,
+        "y": 94.62904911180775
       },
-      "controlPoints": [],
+      "controlPoints": [
+        {
+          "x": 40.224388797716756,
+          "y": 91.38613572935996
+        }
+      ],
       "heading": {
         "type": "linear",
         "reverse": false,
@@ -145,14 +157,7 @@
             }
           ]
         }
-      },
-      "color": "#f28e2b",
-      "locked": false,
-      "waitBeforeMs": 0,
-      "waitAfterMs": 0,
-      "waitBeforeName": "",
-      "waitAfterName": "",
-      "name": "ToPark"
+      }
     }
   ],
   "shapes": [
@@ -239,6 +244,8 @@
     "kFriction": 0.1,
     "rLength": 18,
     "rWidth": 18,
+    "drivetrainOffsetX": 0,
+    "drivetrainOffsetY": 0,
     "safetyMargin": 1,
     "maxAcceleration": 20,
     "maxDeceleration": 20

@@ -39,11 +39,12 @@ public class R_TwoTip extends AutoOpModeBase {
                         robot.intake.runCmd(),
                         forwardBump(true).withTimeout(1000)
                 ),
+                rampUp(),
                 // Raise ramp and traverse to scoring side
                 new ParallelCommandGroup(
                         follow(robot.follower, pp.path("shootTraverse"))
                 ),
-                rampUp(),
+                rampDown(),
                 robot.intake.stopCmd(),
                 // Shoot collected balls
                 new ParallelCommandGroup(
@@ -56,12 +57,11 @@ public class R_TwoTip extends AutoOpModeBase {
                 // Lower ramp and collect second flower
                 new ParallelCommandGroup(
                         robot.intake.runCmd(),
-                        rampDown(),
-                        follow(robot.follower, pp.path("getFlowerTwo")).withTimeout(2500)
+                        follow(robot.follower, pp.path("getFlowerTwo")).withTimeout(2200)
                 ),
                 new ParallelCommandGroup(
                         robot.intake.runCmd(),
-                        forwardBump(true).withTimeout(1000)
+                        forwardBump(true).withTimeout(1300)
                 ),
                 robot.intake.stopCmd(),
                 new ParallelCommandGroup(

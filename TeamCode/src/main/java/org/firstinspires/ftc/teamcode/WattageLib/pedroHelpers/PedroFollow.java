@@ -28,11 +28,11 @@ public final class PedroFollow {
 
     // ---- ForwardBump tuning (Panels -> PedroFollow) ----
     /** Target travel distance (inches) forward before pulling back to start. */
-    public static double BUMP_DISTANCE_IN = 4.0;
+    public static double BUMP_DISTANCE_IN = 6.0;
     /** Robot-centric forward/reverse power (0..1) for each bump; higher = snappier pulse. */
     public static double BUMP_POWER = 0.35;
     /** Max time (ms) in one direction before reversing, in case a wall/flower blocks motion. */
-    public static long BUMP_MAX_STEP_MS = 530;
+    public static long BUMP_MAX_STEP_MS = 600;
 
     private PedroFollow() {}
 

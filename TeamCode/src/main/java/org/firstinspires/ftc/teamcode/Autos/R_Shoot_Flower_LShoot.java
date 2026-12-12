@@ -30,7 +30,11 @@ public class R_Shoot_Flower_LShoot extends AutoOpModeBase {
                 new ParallelCommandGroup(
                         rampDown(),
                         robot.intake.runCmd(),
-                        follow(robot.follower, pp.path("ToFlower")).withTimeout(5000)
+                        follow(robot.follower, pp.path("ToFlower")).withTimeout(3700)
+                ),
+                new ParallelCommandGroup(
+                        robot.intake.runCmd(),
+                        forwardBump(true).withTimeout(1300)
                 ),
                 //intake at flower for a bit
                 new WaitCommand(3500),

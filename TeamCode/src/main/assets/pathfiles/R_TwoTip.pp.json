@@ -1,6 +1,6 @@
 {
   "version": "2.0.0",
-  "timestamp": "2026-12-11T01:11:44.416Z",
+  "timestamp": "2026-12-11T19:14:51.988Z",
   "startPoint": {
     "x": 56,
     "y": 8,
@@ -78,8 +78,8 @@
       "waitAfterName": "",
       "kind": "atomic",
       "endPoint": {
-        "x": 13.144513357527819,
-        "y": 48.4337928787317
+        "x": 9.300208237360629,
+        "y": 44.73734564780171
       },
       "controlPoints": [],
       "heading": {
@@ -115,17 +115,13 @@
       "waitAfterName": "",
       "kind": "atomic",
       "endPoint": {
-        "x": 39.74611712883621,
-        "y": 118.5692998955068
+        "x": 46.251864255272984,
+        "y": 112.50712643678163
       },
       "controlPoints": [
         {
-          "x": 43.7653229583048,
-          "y": 53.49731214969243
-        },
-        {
-          "x": 5.409796893667859,
-          "y": 15.698778334630326
+          "x": 48.14072688321854,
+          "y": 48.67108763452583
         },
         {
           "x": 22.360706178032192,
@@ -136,8 +132,8 @@
         "type": "piecewise",
         "reverse": true,
         "degrees": 0,
-        "startDeg": 270,
-        "endDeg": 0,
+        "startDeg": 180,
+        "endDeg": 90,
         "piecewiseHeading": {
           "segments": [
             {
@@ -159,7 +155,7 @@
               "continueFromPrevious": false,
               "parameters": {
                 "startDeg": 180,
-                "endDeg": 0
+                "endDeg": 90
               }
             }
           ]
@@ -180,14 +176,9 @@
         "x": 48.45866857522049,
         "y": 129.1794283995955
       },
-      "controlPoints": [
-        {
-          "x": 47.023211536535406,
-          "y": 120.82039365778365
-        }
-      ],
+      "controlPoints": [],
       "heading": {
-        "type": "piecewise",
+        "type": "linear",
         "reverse": true,
         "degrees": 0,
         "startDeg": 90,
@@ -196,17 +187,6 @@
           "segments": [
             {
               "startProgress": 0,
-              "endProgress": 0.5,
-              "interpolationType": "linear",
-              "reversed": false,
-              "continueFromPrevious": false,
-              "parameters": {
-                "startDeg": 0,
-                "endDeg": 90
-              }
-            },
-            {
-              "startProgress": 0.5,
               "endProgress": 1,
               "interpolationType": "linear",
               "reversed": false,
@@ -231,17 +211,17 @@
       "waitAfterName": "",
       "kind": "atomic",
       "endPoint": {
-        "x": 15.113021202008966,
-        "y": 90.77568416834266
+        "x": 10.085852967944179,
+        "y": 91.51497361452866
       },
       "controlPoints": [
         {
-          "x": 46.672043606995686,
-          "y": 103.71111660200245
+          "x": 40.7577280375077,
+          "y": 97.35322736480288
         },
         {
-          "x": 30.641902318891088,
-          "y": 119.48090372093657
+          "x": 19.84827640457552,
+          "y": 91.09218898739424
         }
       ],
       "heading": {
@@ -475,6 +455,8 @@
     "kFriction": 0.1,
     "rLength": 16,
     "rWidth": 16,
+    "drivetrainOffsetX": 0,
+    "drivetrainOffsetY": 0,
     "safetyMargin": 1,
     "maxAcceleration": 30,
     "maxDeceleration": 30
